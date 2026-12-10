@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t -*-
 ;;; mousemacs-theme.el
 ;; Copyright (C) 2018 by Seamus Brady
 ;; Author: Seamus Brady <seamus@corvideon.ie>

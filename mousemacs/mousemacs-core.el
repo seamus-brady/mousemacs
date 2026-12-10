@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t -*-
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;; Load mousemacs core functionality
@@ -87,14 +88,17 @@
 (setq auto-compile-mode-line-counter t)
 
 ;; hide compilation buffers on finish compiling
-(add-hook 'compilation-finish-functions (lambda (buf strg) (kill-buffer buf)))
+(add-hook 'compilation-finish-functions (lambda (buf _strg) (kill-buffer buf)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;; Reset Emacs!!
 ;;; Assorted configurations that deal with core Emacs functionality
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(fset 'yes-or-no-p 'y-or-n-p)
+;; answer y/n instead of yes/no
+(if (boundp 'use-short-answers)
+    (setq use-short-answers t)          ; Emacs 28+
+  (fset 'yes-or-no-p 'y-or-n-p))
 
 (setq
  auto-save-default nil
@@ -525,15 +529,6 @@ modified, prompt before closing it."
              (list "All")))
 
 
- ; Add a buffer modification state indicator in the tab label, and place a
-;; space around the label to make it looks less crowd.
-(defadvice tabbar-buffer-tab-label (after fixup_tab_label_space_and_flag activate)
-  (setq ad-return-value
-  (if (and (buffer-modified-p (tabbar-tab-value tab))
-     (buffer-file-name (tabbar-tab-value tab)))
-      (concat " + " (concat ad-return-value " "))
-    (concat " " (concat ad-return-value " ")))))
-
 ;; Called each time the modification state of the buffer changed.
 (defun daisymacs-modification-state-change ()
   (tabbar-set-template tabbar-current-tabset nil)
@@ -547,22 +542,27 @@ modified, prompt before closing it."
 
 (add-hook 'first-change-hook 'daisymacs-on-buffer-modification)
 
-;; adding spaces
+;; Tab label with spacing around the name, and a " + " marker when
+;; the tab's file has unsaved changes.
 (defun tabbar-buffer-tab-label (tab)
   "Return a label for TAB.
 That is, a string used to represent it on the tab bar."
-  (let ((label  (if tabbar--buffer-show-groups
+  (let* ((buf (tabbar-tab-value tab))
+         (label (if tabbar--buffer-show-groups
                     (format "  [%s]  " (tabbar-tab-tabset tab))
-                  (format "  %s  " (tabbar-tab-value tab)))))
+                  (format "  %s  " buf))))
     ;; Unless the tab bar auto scrolls to keep the selected tab
     ;; visible, shorten the tab label to keep as many tabs as possible
     ;; in the visible area of the tab bar.
-    (if tabbar-auto-scroll-flag
-        label
-      (tabbar-shorten
-       label (max 1 (/ (window-width)
-                       (length (tabbar-view
-                                (tabbar-current-tabset)))))))))
+    (unless tabbar-auto-scroll-flag
+      (setq label
+            (tabbar-shorten
+             label (max 1 (/ (window-width)
+                             (length (tabbar-view
+                                      (tabbar-current-tabset))))))))
+    (if (and (buffer-modified-p buf) (buffer-file-name buf))
+        (concat " + " label " ")
+      (concat " " label " "))))
 
 ;; ------------------
 
@@ -731,7 +731,7 @@ Pass mouse click events on a tab to `tabbar-click-on-tab'."
         ((eq thistab dragged-tab))
         ((eq thistab dropped-tab)
          (setq new-tablist (append dragdrop-pair new-tablist)))
-        (t (add-to-list 'new-tablist thistab))
+        (t (push thistab new-tablist))
       ))
     (set start-tabset new-tablist)
     ;; (setq tabbar-window-cache nil)  ;; didn't help
@@ -824,7 +824,10 @@ argument is the MODE for the new buffer.")
 ;;; Better key setting display
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(use-package which-key
-  :ensure t
-  :init
-  (which-key-mode))
+;; which-key is built in from Emacs 30
+(if (>= emacs-major-version 30)
+    (which-key-mode)
+  (use-package which-key
+    :ensure t
+    :init
+    (which-key-mode)))

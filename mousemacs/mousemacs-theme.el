@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t -*-
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;; Define mousemacs fonts, colors and theme here.
@@ -19,8 +20,11 @@
 ;;(load-theme 'mousemacs-yellow t)
 (load-theme 'mousemacs-default t)
 
-;; set default font
-(set-face-attribute 'default nil :family "Droid Sans Mono" :height 105 :weight 'normal)
+;; set default font - use Droid Sans Mono if it is installed,
+;; otherwise keep the system's default monospace font
+(set-face-attribute 'default nil :height 105 :weight 'normal)
+(when (find-font (font-spec :family "Droid Sans Mono"))
+  (set-face-attribute 'default nil :family "Droid Sans Mono"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;; mousemacs tabbar colors

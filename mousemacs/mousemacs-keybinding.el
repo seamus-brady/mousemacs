@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t -*-
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;; Define mousemacs keybindings here
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -22,7 +23,7 @@
 
 ;; close file buffer
 (define-key (current-global-map) (kbd "C-k") nil)
-(bind-key* (kbd "C-k") ' kill-buffer )
+(bind-key* (kbd "C-k") 'kill-current-buffer)
 
 ;; open buffer list
 (define-key (current-global-map) (kbd "C-S-b") nil)

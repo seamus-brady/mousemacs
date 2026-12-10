@@ -1,4 +1,4 @@
-;;; mousemacs-default-theme.el --- mousemacs-default theme
+;;; mousemacs-default-theme.el --- mousemacs-default theme  -*- lexical-binding: t -*-
 
 ;; Port of scintilla theme from 'color-themes'
 ;; Copyright (C) 2000 by Gordon Messmer
