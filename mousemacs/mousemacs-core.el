@@ -333,6 +333,10 @@ modified, prompt before closing it."
     (normal-mode)
     (setq buffer-offer-save t)))
 
+;; macOS ls has no --dired option, so don't ask dired to use it
+(when (eq system-type 'darwin)
+  (setq dired-use-ls-dired nil))
+
 ;; set initial mode to be text
 (setq initial-major-mode 'text-mode)
 

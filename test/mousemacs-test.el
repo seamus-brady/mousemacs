@@ -186,6 +186,16 @@ The mouse handlers rely on that `tab' text property."
   (should (eq (lookup-key tab-line-tab-map [tab-line drag-mouse-1])
               #'mousemacs-tab-drag)))
 
+(ert-deftest mousemacs-test-tab-font ()
+  "Tabs use the text font at its normal size, never italic."
+  (should (equal (face-attribute 'tab-line :family nil t)
+                 (face-attribute 'default :family)))
+  (should (member (face-attribute 'tab-line :height) '(1.0 unspecified)))
+  (should-not (eq (face-attribute 'tab-line :inherit) 'variable-pitch))
+  (should-not tab-line-tab-face-functions)
+  (dolist (face '(tab-line tab-line-tab tab-line-tab-current tab-line-tab-inactive))
+    (should-not (eq (face-attribute face :slant nil t) 'italic))))
+
 (ert-deftest mousemacs-test-tab-buffer-p ()
   (mousemacs-test-with-buffers (normal)
     (let ((hidden (get-buffer-create " mm-test-hidden"))

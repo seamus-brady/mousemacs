@@ -30,12 +30,21 @@
 ;;; mousemacs tab colors
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-;; the tab bar itself
+;; the tab bar itself - same font and size as the text, not the
+;; built-in proportional font
 (set-face-attribute
  'tab-line nil
+ :inherit nil
+ :family (face-attribute 'default :family)
+ :height 1.0
+ :slant 'normal
+ :weight 'normal
  :background "Gray80"
- :height 1.3
  :box nil)
+
+;; don't restyle tabs for unsaved or non-file buffers (the built-in
+;; styles make them italic); unsaved files are marked with " + "
+(setq tab-line-tab-face-functions nil)
 
 ;; tabs that are not selected
 (set-face-attribute
