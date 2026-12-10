@@ -20,11 +20,11 @@
 ;;(load-theme 'mousemacs-yellow t)
 (load-theme 'mousemacs-default t)
 
-;; Default text font: SF Mono or Menlo, 13pt on macOS. A font chosen
+;; Default text font: SF Mono or Menlo, 14pt on macOS. A font chosen
 ;; with Options > Set Default Font and saved with Options > Save Options
 ;; replaces this, because the saved options are loaded last (init.el).
 (set-face-attribute 'default nil
-                    :height (if (eq system-type 'darwin) 130 110)
+                    :height (if (eq system-type 'darwin) 140 110)
                     :weight 'normal)
 (let ((family (seq-find (lambda (f) (find-font (font-spec :family f)))
                         '("SF Mono" "Menlo" "DejaVu Sans Mono" "Consolas"))))
