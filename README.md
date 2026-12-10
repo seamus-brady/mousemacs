@@ -49,6 +49,19 @@ Underneath Mousemacs is still Emacs.
 | Ctrl-Return (in a completion prompt) | Use exactly what was typed, e.g. to create a new file whose name matches an existing one |
 
 
+## Using Mousemacs in another config
+
+Mousemacs can also be the base for your own Emacs config. Put the `mousemacs/` directory somewhere (a git submodule works well), then in your `init.el`:
+
+```elisp
+(add-to-list 'load-path "/path/to/mousemacs/mousemacs")
+;; optional settings - set them before loading Mousemacs
+(setq mousemacs-keybindings nil   ; keep the standard Emacs keys
+      mousemacs-theme nil)        ; don't load the Mousemacs theme
+(require 'mousemacs)
+```
+
+Loaded this way, Mousemacs leaves your `custom-file` alone, doesn't start an Emacs server, and only adds package archives you don't already have. The settings are listed in `mousemacs/mousemacs-custom.el`, or run `M-x customize-group RET mousemacs`.
 
 ## Development
 

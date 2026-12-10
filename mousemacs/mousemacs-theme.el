@@ -1,5 +1,7 @@
 ;;; -*- lexical-binding: t -*-
 
+(require 'mousemacs-custom)
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;; Define mousemacs fonts, colors and theme here.
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -18,16 +20,19 @@
 (add-to-list 'load-path (expand-file-name "theme" mousemacs-path))
 (add-to-list 'custom-theme-load-path (expand-file-name "theme" mousemacs-path))
 ;;(load-theme 'mousemacs-yellow t)
-(load-theme 'mousemacs-default t)
+(when mousemacs-theme
+  (load-theme mousemacs-theme t))
 
-;; Default text font: SF Mono or Menlo, 14pt on macOS. A font chosen
+;; Default text font: SF Mono or Menlo, 14pt on macOS (see
+;; `mousemacs-font-families' and `mousemacs-font-height'). A font chosen
 ;; with Options > Set Default Font and saved with Options > Save Options
 ;; replaces this, because the saved options are loaded last (init.el).
-(set-face-attribute 'default nil
-                    :height (if (eq system-type 'darwin) 140 110)
-                    :weight 'normal)
+(when mousemacs-font-height
+  (set-face-attribute 'default nil
+                      :height mousemacs-font-height
+                      :weight 'normal))
 (let ((family (seq-find (lambda (f) (find-font (font-spec :family f)))
-                        '("SF Mono" "Menlo" "DejaVu Sans Mono" "Consolas"))))
+                        mousemacs-font-families)))
   (when family
     (set-face-attribute 'default nil :family family)))
 
@@ -64,3 +69,5 @@
    :background (face-attribute 'default :background)
    :foreground "black"
    :box '(:line-width 1 :color "white" :style nil)))
+
+(provide 'mousemacs-theme)

@@ -69,6 +69,83 @@ Return the list of prompts that were asked, most recent first."
                    forms))))
     (should (equal (car forms) '(load custom-file 'noerror)))))
 
+;;;; Mousemacs as a base for other configs
+
+(ert-deftest mousemacs-test-features ()
+  "Every module can be loaded with `require'."
+  (dolist (feature '(mousemacs mousemacs-custom mousemacs-core
+                     mousemacs-theme mousemacs-keybinding mousemacs-etc))
+    (should (featurep feature))))
+
+(defun mousemacs-test-load-in-host (settings)
+  "Load Mousemacs from a separate config in a child Emacs.
+SETTINGS is a list of forms the host config runs first.  Return a
+plist describing the host Emacs after (require \\='mousemacs)."
+  (let* ((host (file-name-as-directory (make-temp-file "mousemacs-host" t)))
+         (script (expand-file-name "host-init.el" host))
+         (result (expand-file-name "result.eld" host))
+         (log (get-buffer-create " *mousemacs-host*")))
+    (unwind-protect
+        (progn
+          (with-temp-file script
+            (prin1
+             `(progn
+                (setq user-emacs-directory ,host
+                      package-user-dir ,package-user-dir
+                      custom-file ,(expand-file-name "host-custom.el" host)
+                      server-name ,(format "mousemacs-host-%d" (emacs-pid)))
+                ,@settings
+                (package-initialize)
+                (add-to-list 'load-path ,mousemacs-path)
+                (require 'mousemacs)
+                (with-temp-file ,result
+                  (prin1
+                   (list :custom-file custom-file
+                         :archives (mapcar #'car package-archives)
+                         :server (and (boundp 'server-process) server-process t)
+                         :keybindings (featurep 'mousemacs-keybinding)
+                         :C-o (key-binding (kbd "C-o"))
+                         :tabs global-tab-line-mode
+                         :theme custom-enabled-themes)
+                   (current-buffer))))
+             (current-buffer)))
+          (with-current-buffer log (erase-buffer))
+          (let ((status (call-process
+                         (expand-file-name invocation-name invocation-directory)
+                         nil log nil "--batch" "-Q" "-l" script)))
+            (ert-info ((with-current-buffer log (buffer-string)) :prefix "host output: ")
+              (should (eq status 0))))
+          (with-temp-buffer
+            (insert-file-contents result)
+            (read (current-buffer))))
+      (delete-directory host t))))
+
+(ert-deftest mousemacs-test-loads-as-library ()
+  "Another config can (require \\='mousemacs) and keep its own settings."
+  (let ((r (mousemacs-test-load-in-host
+            '((setq package-archives
+                    '(("gnu" . "https://example.invalid/gnu/")))
+              (setq mousemacs-keybindings nil
+                    mousemacs-theme nil)))))
+    ;; the host's custom-file is kept and no server is started
+    (should (string-suffix-p "host-custom.el" (plist-get r :custom-file)))
+    (should-not (plist-get r :server))
+    ;; the host's archive is kept, Mousemacs's others are added
+    (should (equal (plist-get r :archives) '("gnu" "nongnu" "melpa")))
+    ;; settings turn off the keys and the theme
+    (should-not (plist-get r :keybindings))
+    (should (eq (plist-get r :C-o) 'open-line))
+    (should-not (plist-get r :theme))
+    ;; the rest of Mousemacs is there
+    (should (plist-get r :tabs))))
+
+(ert-deftest mousemacs-test-loads-as-library-defaults ()
+  "With no settings, a host config gets the Mousemacs keys and theme."
+  (let ((r (mousemacs-test-load-in-host nil)))
+    (should (plist-get r :keybindings))
+    (should (memq 'mousemacs-default (plist-get r :theme)))
+    (should-not (plist-get r :server))))
+
 ;;;; Buffers
 
 (ert-deftest mousemacs-test-new-empty-buffer ()
