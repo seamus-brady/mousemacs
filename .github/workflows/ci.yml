@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Emacs ${{ matrix.emacs }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: ${{ matrix.emacs == 'snapshot' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        emacs: ['28.2', '29.4', '30.2', '31.1', 'snapshot']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: purcell/setup-emacs@v8.0
+        with:
+          version: ${{ matrix.emacs }}
+
+      # Packages come from MELPA/ELPA, so cache them between runs.
+      - uses: actions/cache@v4
+        with:
+          path: .test-home/elpa
+          key: elpa-${{ matrix.emacs }}-${{ hashFiles('init.el', 'mousemacs/**/*.el') }}-${{ github.run_id }}
+          restore-keys: |
+            elpa-${{ matrix.emacs }}-${{ hashFiles('init.el', 'mousemacs/**/*.el') }}-
+            elpa-${{ matrix.emacs }}-
+
+      - name: Run tests
+        run: make test
