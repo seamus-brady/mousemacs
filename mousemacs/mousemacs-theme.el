@@ -30,13 +30,12 @@
 ;;; mousemacs tab colors
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-;; the tab bar itself - same font and size as the text, not the
-;; built-in proportional font
+;; the tab bar itself - the same look tabbar had: the proportional
+;; system font, about the size of the text (tabbar used 0.8 x 1.3)
 (set-face-attribute
  'tab-line nil
- :inherit nil
- :family (face-attribute 'default :family)
- :height 1.0
+ :inherit 'variable-pitch
+ :height 1.04
  :slant 'normal
  :weight 'normal
  :background "Gray80"

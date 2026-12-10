@@ -187,11 +187,10 @@ The mouse handlers rely on that `tab' text property."
               #'mousemacs-tab-drag)))
 
 (ert-deftest mousemacs-test-tab-font ()
-  "Tabs use the text font at its normal size, never italic."
-  (should (equal (face-attribute 'tab-line :family nil t)
-                 (face-attribute 'default :family)))
-  (should (member (face-attribute 'tab-line :height) '(1.0 unspecified)))
-  (should-not (eq (face-attribute 'tab-line :inherit) 'variable-pitch))
+  "Tabs look like the old tabbar ones: proportional font at about text
+size, never italic."
+  (should (eq (face-attribute 'tab-line :inherit) 'variable-pitch))
+  (should (equal (face-attribute 'tab-line :height) 1.04))
   (should-not tab-line-tab-face-functions)
   (dolist (face '(tab-line tab-line-tab tab-line-tab-current tab-line-tab-inactive))
     (should-not (eq (face-attribute face :slant nil t) 'italic))))
