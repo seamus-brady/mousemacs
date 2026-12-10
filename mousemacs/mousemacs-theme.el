@@ -27,46 +27,27 @@
   (set-face-attribute 'default nil :family "Droid Sans Mono"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;; mousemacs tabbar colors
+;;; mousemacs tab colors
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-;; set default bg color
+;; the tab bar itself
 (set-face-attribute
- 'tabbar-default nil
- :background "Gray80")
+ 'tab-line nil
+ :background "Gray80"
+ :height 1.3
+ :box nil)
 
-;; set default bg color of unselected tabs
+;; tabs that are not selected
 (set-face-attribute
- 'tabbar-unselected nil
+ 'tab-line-tab-inactive nil
  :background "Grey56"
  :foreground "white"
- :height 1.3
  :box '(:line-width 1 :color "Grey56" :style nil))
 
-;; set default selected bg color to theme bg
-(set-face-attribute
- 'tabbar-selected nil
- :background (face-attribute 'default :background)
- :foreground "black"
- :height 1.3
- :box '(:line-width 1 :color "white" :style nil))
-
-;; set selected modified
-(set-face-attribute
- 'tabbar-selected-modified nil
- :background (face-attribute 'default :background)
- :foreground "black"
- :height 1.3)
-
-;; set modified
-(set-face-attribute
- 'tabbar-modified nil
- :background "Grey56"
- :foreground "white"
- :height 1.3)
-
-;; seperate tabs
-(set-face-attribute
- 'tabbar-separator nil
- :background "Gray80"
- :height 0.6)
+;; the selected tab, using the theme background
+(dolist (face '(tab-line-tab tab-line-tab-current))
+  (set-face-attribute
+   face nil
+   :background (face-attribute 'default :background)
+   :foreground "black"
+   :box '(:line-width 1 :color "white" :style nil)))
