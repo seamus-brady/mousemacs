@@ -1,5 +1,7 @@
 # Mousemacs
 
+[![CI](https://github.com/seamus-brady/mousemacs/actions/workflows/ci.yml/badge.svg)](https://github.com/seamus-brady/mousemacs/actions/workflows/ci.yml)
+
 Mousemacs is an Emacs setup for those who want the power of Emacs but also want to use a mouse.
 
 Mousemacs comes with the following:
@@ -47,6 +49,12 @@ Underneath Mousemacs is still Emacs.
 | Ctrl-Return (in a completion prompt) | Use exactly what was typed, e.g. to create a new file whose name matches an existing one |
 
 
+
+## Development
+
+Run the tests with `make test`. This loads the config in a sandbox (`.test-home/`, ignored by git) so your own Emacs setup is not touched. The first run downloads all packages, so it takes a minute or two. `make clean` removes the sandbox.
+
+Tests run on GitHub Actions for every push and pull request, on Emacs 28 to 31. Pushing a tag such as `v1.0.0` runs the tests and then publishes a GitHub Release with notes generated from the merged pull requests.
 
 ## Screenshots
 
