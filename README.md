@@ -27,7 +27,7 @@ Underneath Mousemacs is still Emacs.
 ## Key Bindings
 
 - Standard key bindings for cut/copy/paste work.
-- Switch tabs with Ctrl-Tab.
+- Switch tabs with Ctrl-Tab and Ctrl-Shift-Tab. Drag a tab onto another to reorder them.
 - Home/End work as expected.
 
 | Keys   |      Function    |

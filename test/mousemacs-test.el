@@ -56,6 +56,19 @@ Return the list of prompts that were asked, most recent first."
 (ert-deftest mousemacs-test-fill-column ()
   (should (= (default-value 'fill-column) 80)))
 
+;; Options > Save Options writes custom.el. It must be loaded after the
+;; Mousemacs files, or Mousemacs settings (such as the font) override it.
+(ert-deftest mousemacs-test-saved-options-load-last ()
+  (should (equal custom-file (expand-file-name "custom.el" user-emacs-directory)))
+  (let ((forms (with-temp-buffer
+                 (insert-file-contents (expand-file-name "init.el" user-emacs-directory))
+                 (let (forms form)
+                   (condition-case nil
+                       (while (setq form (read (current-buffer))) (push form forms))
+                     (end-of-file nil))
+                   forms))))
+    (should (equal (car forms) '(load custom-file 'noerror)))))
+
 ;;;; Buffers
 
 (ert-deftest mousemacs-test-new-empty-buffer ()
@@ -137,42 +150,195 @@ current, and keeps it when the answer is no."
 
 ;;;; Tabs
 
-(defun mousemacs-test-tab-label (buffer)
-  "Return the tab bar label for BUFFER."
-  (let ((tabbar-auto-scroll-flag t))
-    (tabbar-buffer-tab-label (cons buffer 'mousemacs-test-tabset))))
+(defmacro mousemacs-test-with-buffers (names &rest body)
+  "Bind each symbol in NAMES to a new buffer named after it, run BODY,
+then kill the buffers."
+  (declare (indent 1))
+  `(let ,(mapcar (lambda (n) `(,n (generate-new-buffer ,(format "mm-test-%s" n))))
+                 names)
+     (unwind-protect (progn ,@body)
+       (dolist (b (list ,@names))
+         (when (buffer-live-p b)
+           (with-current-buffer b (set-buffer-modified-p nil))
+           (kill-buffer b))))))
 
-(ert-deftest mousemacs-test-tab-label ()
+(defun mousemacs-test-tab-posn (buffer)
+  "A mouse position on the tab for BUFFER, as tab-line produces."
+  (let ((str (propertize " tab " 'tab buffer)))
+    (list (selected-window) 'tab-line '(0 . 0) 0 (cons str 1)
+          nil '(0 . 0) nil '(0 . 0) '(0 . 0))))
+
+(defun mousemacs-test-only-tabs (buffers)
+  "Return a replacement for `mousemacs-tabs' that only knows BUFFERS."
+  (lambda () (seq-filter #'buffer-live-p buffers)))
+
+(ert-deftest mousemacs-test-tab-line-enabled ()
+  (should global-tab-line-mode)
+  (should (eq tab-line-tabs-function #'mousemacs-tabs))
+  (should (eq tab-line-close-tab-function 'kill-buffer))
+  (should (memq 'neotree-mode tab-line-exclude-modes))
+  (should-not (featurep 'tabbar)))
+
+(ert-deftest mousemacs-test-tab-line-renders-tabs ()
+  "The real tab line shows our tab names, tagged with their buffers.
+The mouse handlers rely on that `tab' text property."
+  (mousemacs-test-with-buffers (a)
+    (save-window-excursion
+      (switch-to-buffer a)
+      (set-window-parameter nil 'tab-line-cache nil)
+      (let* ((strings (seq-filter #'stringp (flatten-tree (tab-line-format))))
+             (tab (seq-find (lambda (s)
+                              (text-property-any 0 (length s) 'tab a s))
+                            strings)))
+        (should tab)
+        (should (string-match-p (regexp-quote (buffer-name a)) tab))))))
+
+(ert-deftest mousemacs-test-tab-mouse-bindings ()
+  (should (eq (lookup-key tab-line-tab-map [tab-line down-mouse-3])
+              #'mousemacs-tab-context-menu))
+  (should (eq (lookup-key tab-line-tab-map [tab-line drag-mouse-1])
+              #'mousemacs-tab-drag)))
+
+(ert-deftest mousemacs-test-tab-font ()
+  "Tabs look like the old tabbar ones: proportional font at about text
+size, never italic."
+  (should (eq (face-attribute 'tab-line :inherit) 'variable-pitch))
+  (should (equal (face-attribute 'tab-line :height) 1.04))
+  (should-not tab-line-tab-face-functions)
+  (dolist (face '(tab-line tab-line-tab tab-line-tab-current tab-line-tab-inactive))
+    (should-not (eq (face-attribute face :slant nil t) 'italic))))
+
+(ert-deftest mousemacs-test-tab-buffer-p ()
+  (mousemacs-test-with-buffers (normal)
+    (let ((hidden (get-buffer-create " mm-test-hidden"))
+          (special (get-buffer-create "*mm-test-special*")))
+      (unwind-protect
+          (progn
+            (should (mousemacs-tab-buffer-p normal))
+            (should-not (mousemacs-tab-buffer-p hidden))
+            (should-not (mousemacs-tab-buffer-p special))
+            ;; special buffers get a tab while they are current
+            (with-current-buffer special
+              (should (mousemacs-tab-buffer-p special))))
+        (kill-buffer hidden)
+        (kill-buffer special)))))
+
+(ert-deftest mousemacs-test-tab-order-is-stable ()
+  "Tabs keep the order they were opened in, whatever buffer is current."
+  (mousemacs-test-with-buffers (a b c)
+    (let ((order (lambda () (seq-filter (lambda (x) (memq x (list a b c)))
+                                        (mousemacs-tabs)))))
+      (should (equal (funcall order) (list a b c)))
+      (switch-to-buffer c)
+      (switch-to-buffer a)
+      (should (equal (funcall order) (list a b c)))
+      (kill-buffer b)
+      (should (equal (funcall order) (list a c))))))
+
+(ert-deftest mousemacs-test-tab-name ()
   (let* ((file (make-temp-file "mousemacs-test" nil ".txt"))
          (buf (find-file-noselect file))
          (name (buffer-name buf)))
     (unwind-protect
         (progn
-          (should (equal (mousemacs-test-tab-label buf)
-                         (format "   %s   " name)))
+          (should (equal (mousemacs-tab-name buf) (format " %s " name)))
           (with-current-buffer buf (insert "x"))
-          (should (equal (mousemacs-test-tab-label buf)
-                         (format " +   %s   " name))))
+          (should (equal (mousemacs-tab-name buf) (format " + %s " name))))
       (with-current-buffer buf (set-buffer-modified-p nil))
       (kill-buffer buf)
       (delete-file file))))
 
-(defvar mousemacs-test-tabset nil)
+(ert-deftest mousemacs-test-unsaved-buffers-have-no-marker ()
+  "Untitled buffers are not files, so they do not get the + marker."
+  (mousemacs-test-with-buffers (a)
+    (with-current-buffer a (insert "x"))
+    (should (equal (mousemacs-tab-name a) (format " %s " (buffer-name a))))))
 
-(ert-deftest mousemacs-test-drag-tab ()
-  "Dragging a tab onto another moves it next to that tab."
-  (let* ((a (cons 'a 'mousemacs-test-tabset))
-         (b (cons 'b 'mousemacs-test-tabset))
-         (c (cons 'c 'mousemacs-test-tabset)))
-    (setq mousemacs-test-tabset (list a b c))
-    (cl-letf (((symbol-function 'tabbar-set-template) #'ignore)
-              ((symbol-function 'tabbar-display-update) #'ignore)
-              ((symbol-function 'tabbar-make-mouse-event) #'ignore))
-      (let ((tabbar-select-tab-function #'ignore))
-        (tabbar-drag-tab a c nil)
-        (should (equal (mapcar #'car mousemacs-test-tabset) '(b c a)))
-        (tabbar-drag-tab a b nil)
-        (should (equal (mapcar #'car mousemacs-test-tabset) '(a b c)))))))
+(ert-deftest mousemacs-test-tab-move ()
+  (mousemacs-test-with-buffers (a b c)
+    (cl-letf (((symbol-function 'mousemacs-tabs)
+               (lambda () (or (seq-filter (lambda (x) (memq x (list a b c)))
+                                          mousemacs-tab-order)
+                              (list a b c)))))
+      (setq mousemacs-tab-order (list a b c))
+      (mousemacs-tab-move a c)
+      (should (equal mousemacs-tab-order (list b c a)))
+      (mousemacs-tab-move a b)
+      (should (equal mousemacs-tab-order (list a b c))))))
+
+(ert-deftest mousemacs-test-tab-drag ()
+  "Dragging a tab onto another moves it there and selects it."
+  (mousemacs-test-with-buffers (a b c)
+    (let ((tab-order-before mousemacs-tab-order))
+      (unwind-protect
+          (cl-letf (((symbol-function 'mousemacs-tabs)
+                     (lambda () (or mousemacs-tab-order (list a b c)))))
+            (setq mousemacs-tab-order (list a b c))
+            (mousemacs-tab-drag (list 'drag-mouse-1
+                                      (mousemacs-test-tab-posn a)
+                                      (mousemacs-test-tab-posn c)))
+            (should (equal mousemacs-tab-order (list b c a)))
+            (should (eq (current-buffer) a)))
+        (setq mousemacs-tab-order tab-order-before)))))
+
+(ert-deftest mousemacs-test-tab-switching ()
+  "Ctrl-Tab and Ctrl-Shift-Tab step through the tabs in tab order."
+  (should (eq (key-binding [C-tab]) 'tab-line-switch-to-next-tab))
+  (should (eq (key-binding [C-S-tab]) 'tab-line-switch-to-prev-tab))
+  (mousemacs-test-with-buffers (a b c)
+    (let ((tab-line-tabs-function (mousemacs-test-only-tabs (list a b c))))
+      (switch-to-buffer a)
+      (tab-line-switch-to-next-tab)
+      (should (eq (window-buffer) b))
+      (tab-line-switch-to-prev-tab)
+      (should (eq (window-buffer) a)))))
+
+(ert-deftest mousemacs-test-tab-context-menu ()
+  (mousemacs-test-with-buffers (a)
+    (let ((mousemacs-tab-menu-buffer a))
+      (let ((items (mapcar (lambda (i) (and (vectorp i) (aref i 0)))
+                           (cdr (mousemacs-tab-menu)))))
+        (dolist (item '("Close Tab" "Close All Other Tabs" "Save" "Save As"
+                        "New Empty Tab" "Open File" "Copy Full Path to Clipboard"
+                        "Toggle File Explorer" "Open Buffer List"))
+          (should (member item items))))
+      ;; copy items are only available for buffers saved to disk
+      (should-not (mousemacs-tab-menu-file)))
+    ;; right-clicking a tab remembers which tab it was
+    (cl-letf (((symbol-function 'popup-menu) #'ignore))
+      (mousemacs-tab-context-menu
+       (list 'down-mouse-3 (mousemacs-test-tab-posn a)))
+      (should (eq mousemacs-tab-menu-buffer a)))))
+
+(ert-deftest mousemacs-test-tab-copy-path ()
+  (let* ((file (make-temp-file "mousemacs-test" nil ".txt"))
+         (mousemacs-tab-menu-buffer (find-file-noselect file))
+         (kill-ring nil))
+    (unwind-protect
+        (progn
+          (mousemacs-tab-copy-path)
+          (should (equal (current-kill 0) (buffer-file-name mousemacs-tab-menu-buffer)))
+          (mousemacs-tab-copy-file-name)
+          (should (equal (current-kill 0) (file-name-nondirectory file))))
+      (kill-buffer mousemacs-tab-menu-buffer)
+      (delete-file file))))
+
+(ert-deftest mousemacs-test-tab-close-others ()
+  "Close All Other Tabs closes only tabs, and still asks about unsaved ones."
+  (mousemacs-test-with-buffers (a b)
+    (let ((dirty (mousemacs-test-dirty-untitled))
+          (mousemacs-tab-menu-buffer a))
+      (unwind-protect
+          (cl-letf (((symbol-function 'mousemacs-tabs)
+                     (mousemacs-test-only-tabs (list a b dirty))))
+            (mousemacs-test-with-answer nil
+              (mousemacs-tab-close-others))
+            (should (buffer-live-p a))
+            (should-not (buffer-live-p b))
+            (should (buffer-live-p dirty)))
+        (when (buffer-live-p dirty)
+          (with-current-buffer dirty (set-buffer-modified-p nil))
+          (kill-buffer dirty))))))
 
 ;;;; Byte compilation
 

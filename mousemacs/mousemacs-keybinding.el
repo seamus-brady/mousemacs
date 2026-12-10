@@ -60,7 +60,9 @@
 (bind-key* [end] 'end-of-line)
 
 ;;; switch between buffers
-(bind-key* [C-tab] 'previous-buffer)
+(bind-key* [C-tab] 'tab-line-switch-to-next-tab)
+(bind-key* [C-S-tab] 'tab-line-switch-to-prev-tab)
+(bind-key* [C-S-iso-lefttab] 'tab-line-switch-to-prev-tab) ; Ctrl-Shift-Tab on Linux
 (define-key (current-global-map) (kbd "C-b") nil)
 (bind-key* (kbd "C-b") 'ivy-switch-buffer)
 
