@@ -1,4 +1,6 @@
 ;;; -*- lexical-binding: t -*-
+
+(require 'mousemacs-custom)
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;; Define mousemacs keybindings here
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -72,3 +74,5 @@
 (load (concat mousemacs-path "resources/single-dired.el"))
 (define-key (current-global-map) (kbd "C-d") nil)
 (bind-key* (kbd "C-d") 'dired)
+
+(provide 'mousemacs-keybinding)

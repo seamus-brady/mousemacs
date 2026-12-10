@@ -4,21 +4,7 @@
 ;;; Load mousemacs core functionality
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(defvar mousemacs-path
-		(concat user-emacs-directory
-        (convert-standard-filename "mousemacs/")))
-
-
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;; Start the emacs server
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-
-;; only one frame - start the server
-(require 'server)
-(or (server-running-p)
-    (server-start))
-(setq ns-pop-up-frames nil)
-
+(require 'mousemacs-custom)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;; Changes for package loading
@@ -27,9 +13,10 @@
 (setq package-enable-at-startup nil) ; tells emacs not to load any packages before starting up
 ;; the following lines tell emacs where on the internet to look up
 ;; for new packages.
-(setq package-archives '(("gnu"       . "https://elpa.gnu.org/packages/")
-                         ("nongnu"    . "https://elpa.nongnu.org/nongnu/")
-                         ("melpa"     . "https://melpa.org/packages/")))
+(require 'package)
+(dolist (archive mousemacs-package-archives)
+  (unless (assoc (car archive) package-archives)
+    (add-to-list 'package-archives archive t)))
 
 (unless (>= emacs-major-version 27)
   (package-initialize)) ; guess what this one does ?
@@ -47,10 +34,11 @@
 
 ;; move all config and data files to seperate dirs
 ;; (these must be set before no-littering is loaded to take effect)
-(setq no-littering-etc-directory
-      (expand-file-name "config/" user-emacs-directory))
-(setq no-littering-var-directory
-      (expand-file-name "data/" user-emacs-directory))
+;; (a config that loads Mousemacs can set them first to use its own)
+(defvar no-littering-etc-directory
+  (expand-file-name "config/" user-emacs-directory))
+(defvar no-littering-var-directory
+  (expand-file-name "data/" user-emacs-directory))
 
 (use-package no-littering :ensure t)
 
@@ -224,10 +212,6 @@
 
 ;; turn on word wrap globally
 (global-visual-line-mode t)
-
-;; save Options menu and Customize settings in custom.el; it is
-;; loaded at the end of init.el so saved settings override Mousemacs
-(setq custom-file (expand-file-name "custom.el" user-emacs-directory))
 
 ;; start with a maximised window
 (add-to-list 'default-frame-alist '(fullscreen . maximized))
@@ -771,3 +755,5 @@ New buffers are added at the end. Used as `tab-line-tabs-function'."
     :ensure t
     :init
     (which-key-mode)))
+
+(provide 'mousemacs-core)
