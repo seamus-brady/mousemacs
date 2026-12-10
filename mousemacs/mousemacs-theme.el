@@ -14,8 +14,8 @@
 ;;(package-initialize)
 ;;(load-theme 'scintilla t)
 
-(add-to-list 'load-path (expand-file-name "~/.emacs.d/mousemacs/theme"))
-(add-to-list 'custom-theme-load-path (expand-file-name "~/.emacs.d/mousemacs/theme"))
+(add-to-list 'load-path (expand-file-name "theme" mousemacs-path))
+(add-to-list 'custom-theme-load-path (expand-file-name "theme" mousemacs-path))
 ;;(load-theme 'mousemacs-yellow t)
 (load-theme 'mousemacs-default t)
 
