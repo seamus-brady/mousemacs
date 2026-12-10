@@ -1,3 +1,15 @@
+# Files Emacs creates when Mousemacs is installed as ~/.emacs.d
+/elpa/
+/eln-cache/
+/config/
+/data/
+/custom.el
+/auto-save-list/
+/server/
+/transient/
+/tree-sitter/
+*.elc
+*~
 
 # Test sandbox
 /.test-home/
