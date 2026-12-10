@@ -56,6 +56,19 @@ Return the list of prompts that were asked, most recent first."
 (ert-deftest mousemacs-test-fill-column ()
   (should (= (default-value 'fill-column) 80)))
 
+;; Options > Save Options writes custom.el. It must be loaded after the
+;; Mousemacs files, or Mousemacs settings (such as the font) override it.
+(ert-deftest mousemacs-test-saved-options-load-last ()
+  (should (equal custom-file (expand-file-name "custom.el" user-emacs-directory)))
+  (let ((forms (with-temp-buffer
+                 (insert-file-contents (expand-file-name "init.el" user-emacs-directory))
+                 (let (forms form)
+                   (condition-case nil
+                       (while (setq form (read (current-buffer))) (push form forms))
+                     (end-of-file nil))
+                   forms))))
+    (should (equal (car forms) '(load custom-file 'noerror)))))
+
 ;;;; Buffers
 
 (ert-deftest mousemacs-test-new-empty-buffer ()

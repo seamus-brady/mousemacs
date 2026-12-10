@@ -225,9 +225,9 @@
 ;; turn on word wrap globally
 (global-visual-line-mode t)
 
-;; set a file for customisationsettings
-(setq custom-file (concat user-emacs-directory "/custom.el"))
-(load custom-file 'noerror)
+;; save Options menu and Customize settings in custom.el; it is
+;; loaded at the end of init.el so saved settings override Mousemacs
+(setq custom-file (expand-file-name "custom.el" user-emacs-directory))
 
 ;; start with a maximised window
 (add-to-list 'default-frame-alist '(fullscreen . maximized))

@@ -20,11 +20,16 @@
 ;;(load-theme 'mousemacs-yellow t)
 (load-theme 'mousemacs-default t)
 
-;; set default font - use Droid Sans Mono if it is installed,
-;; otherwise keep the system's default monospace font
-(set-face-attribute 'default nil :height 105 :weight 'normal)
-(when (find-font (font-spec :family "Droid Sans Mono"))
-  (set-face-attribute 'default nil :family "Droid Sans Mono"))
+;; Default text font: SF Mono or Menlo, 13pt on macOS. A font chosen
+;; with Options > Set Default Font and saved with Options > Save Options
+;; replaces this, because the saved options are loaded last (init.el).
+(set-face-attribute 'default nil
+                    :height (if (eq system-type 'darwin) 130 110)
+                    :weight 'normal)
+(let ((family (seq-find (lambda (f) (find-font (font-spec :family f)))
+                        '("SF Mono" "Menlo" "DejaVu Sans Mono" "Consolas"))))
+  (when family
+    (set-face-attribute 'default nil :family family)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;; mousemacs tab colors

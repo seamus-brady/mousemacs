@@ -10,3 +10,7 @@
 (load (concat mousemacs-path "mousemacs-theme.el"))
 (load (concat mousemacs-path "mousemacs-keybinding.el"))
 (load (concat mousemacs-path "mousemacs-etc.el"))
+
+;; load settings saved with Options > Save Options (or Customize) last,
+;; so they override the Mousemacs defaults above
+(load custom-file 'noerror)
