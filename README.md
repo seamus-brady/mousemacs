@@ -17,7 +17,7 @@ Underneath Mousemacs is still Emacs.
 - Back up your current emacs config.
 - Git clone Mousemacs as below:
 
-```git clone https://github.com/corvideon/mousemacs.git ~/.emacs.d```
+```git clone https://github.com/seamus-brady/mousemacs.git ~/.emacs.d```
 
 - Restart Emacs and Mousemacs will take a few moments to download and install all packages.
 
@@ -44,6 +44,7 @@ Underneath Mousemacs is still Emacs.
 | Ctrl-r | Goto anything (Emacs command is imenu-anywhere)|
 | Ctrl-e or F8 | Toggle file explorer|
 | Ctrl-b | Open other file buffer |
+| Ctrl-Return (in a completion prompt) | Use exactly what was typed, e.g. to create a new file whose name matches an existing one |
 
 
 

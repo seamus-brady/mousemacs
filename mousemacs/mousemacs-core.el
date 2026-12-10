@@ -26,8 +26,8 @@
 (setq package-enable-at-startup nil) ; tells emacs not to load any packages before starting up
 ;; the following lines tell emacs where on the internet to look up
 ;; for new packages.
-(setq package-archives '(("org"       . "http://orgmode.org/elpa/")
-                         ("gnu"       . "http://elpa.gnu.org/packages/")
+(setq package-archives '(("gnu"       . "https://elpa.gnu.org/packages/")
+                         ("nongnu"    . "https://elpa.nongnu.org/nongnu/")
                          ("melpa"     . "https://melpa.org/packages/")))
 
 (unless (>= emacs-major-version 27)
@@ -44,14 +44,14 @@
 ;;; Help keep ~/.emacs.d clean
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(use-package no-littering :ensure t)
-
 ;; move all config and data files to seperate dirs
+;; (these must be set before no-littering is loaded to take effect)
 (setq no-littering-etc-directory
       (expand-file-name "config/" user-emacs-directory))
 (setq no-littering-var-directory
       (expand-file-name "data/" user-emacs-directory))
-(require 'no-littering)
+
+(use-package no-littering :ensure t)
 
 
 ;; exclude the config/data dirs from recentf
@@ -177,7 +177,7 @@
 (setq-default major-mode 'text-mode)
 
 ;: toggle wrapping text at the 80th character
-(setq default-fill-column 80)
+(setq-default fill-column 80)
 
 ; hide splash screen
 (setq inhibit-startup-message t)
@@ -295,13 +295,14 @@
     (setq buffer-offer-save t)))
 
 ;; prompt if non-file buffer has changes before killing
-(defadvice kill-buffer (around kill-buffer-ask activate)
-  "If `buffer-offer-save' is non-nil and a buffer is modified,
-prompt before closing."
-  (if (and buffer-offer-save (buffer-modified-p))
-      (when (yes-or-no-p "The buffer isn't saved. Quit? ")
-        ad-do-it)
-    ad-do-it))
+(defun mousemacs-kill-buffer-ask ()
+  "If the buffer being killed has `buffer-offer-save' set and is
+modified, prompt before closing it."
+  (or (not (and buffer-offer-save (buffer-modified-p)))
+      (yes-or-no-p (format "Buffer %s isn't saved. Close it anyway? "
+                           (buffer-name)))))
+
+(add-hook 'kill-buffer-query-functions #'mousemacs-kill-buffer-ask)
 
 ;; close all other buffers
 (defun kill-other-buffers ()
@@ -373,9 +374,9 @@ prompt before closing."
 ;;; Highlight current line
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(use-package hlinum
-  :ensure t
-  :init (hlinum-activate))
+;; display-line-numbers-mode highlights the current line number
+;; itself via the `line-number-current-line' face, so no extra
+;; package is needed.
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -439,7 +440,10 @@ prompt before closing."
   (ivy-mode)
   :config
   (setq ivy-use-virtual-buffers t)
-  (setq ivy-count-format "(%d/%d) "))
+  (setq ivy-count-format "(%d/%d) ")
+  ;; Ctrl-Return accepts exactly what was typed, e.g. to create a new
+  ;; file whose name is a prefix of an existing one
+  (define-key ivy-minibuffer-map (kbd "C-<return>") 'ivy-immediate-done))
 
 ;; add some support packages
 (use-package counsel :ensure t)
@@ -479,10 +483,7 @@ prompt before closing."
 ;;; Right click menu
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(use-package popup-edit-menu
-  :ensure t
-  :config
-  (global-set-key [mouse-3] (popup-edit-menu-stub)))
+;; popup-edit-menu is set up below with the mousemacs context menu
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -513,9 +514,6 @@ prompt before closing."
         :ensure t
   :config
   (tabbar-mode t))
-
-;; tabs by default
-(tabbar-mode t)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;; mousemacs tabbar config.
@@ -682,8 +680,7 @@ Optional argument TYPE is a mouse click event type (see the function
     ;; (setq tmp (make-composed-map tmp (mouse-menu-major-mode-map)))
     ;; (popup-menug tmp)
     (popup-menu map))
-  (tabbar-ruler-modification-state-change)
-  (tabbar-display-update))
+  (daisymacs-modification-state-change))
        (t (when tabbar-select-tab-function
       (funcall tabbar-select-tab-function
          (tabbar-make-mouse-event type) tab)
