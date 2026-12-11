@@ -486,6 +486,8 @@ modified, prompt before closing it."
   :ensure t
   :config
   (setq neo-window-width 45)
+  ;; drag its edge to make it wider or narrower
+  (setq neo-window-fixed-size nil)
   ;; auto open on current file
   (setq neo-smart-open t)
   ;; hide hidden files
