@@ -490,6 +490,42 @@ explorer (a side window) is selected."
       (kill-buffer buffer)
       (delete-file file))))
 
+(ert-deftest mousemacs-test-changed-lines ()
+  "Lines changed since the last commit get a bar in the left margin,
+including when another program (such as Claude) changes the file."
+  (should global-diff-hl-mode)
+  (should diff-hl-flydiff-mode)
+  (should global-diff-hl-show-hunk-mouse-mode)
+  (should (eq diff-hl-side 'left))
+  (should (eq flycheck-indication-mode 'right-fringe))
+  (let* ((dir (file-name-as-directory (make-temp-file "mousemacs-git" t)))
+         (file (expand-file-name "a.txt" dir))
+         (default-directory dir))
+    (unwind-protect
+        (progn
+          (with-temp-file file (insert "one\ntwo\nthree\n"))
+          (dolist (args '(("init" "-q") ("add" "a.txt")
+                          ("-c" "user.name=t" "-c" "user.email=t@t" "commit" "-qm" "x")))
+            (should (zerop (apply #'call-process "git" nil nil nil args))))
+          (let ((buffer (find-file-noselect file)))
+            (unwind-protect
+                (with-current-buffer buffer
+                  (should diff-hl-mode)
+                  (should diff-hl-show-hunk-mouse-mode)
+                  ;; changed on disk, then reloaded, as auto-revert does
+                  (with-temp-file file (insert "one\nTWO\nthree\nfour\n"))
+                  (revert-buffer t t)
+                  (diff-hl-update)
+                  (let ((deadline (+ (float-time) 5)))
+                    (while (and (< (float-time) deadline)
+                                (not (seq-find (lambda (o) (overlay-get o 'diff-hl))
+                                               (overlays-in (point-min) (point-max)))))
+                      (accept-process-output nil 0.1)))
+                  (should (seq-find (lambda (o) (overlay-get o 'diff-hl))
+                                    (overlays-in (point-min) (point-max)))))
+              (kill-buffer buffer))))
+      (delete-directory dir t))))
+
 ;;;; Byte compilation
 
 (ert-deftest mousemacs-test-byte-compile ()

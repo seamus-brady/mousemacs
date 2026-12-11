@@ -354,7 +354,25 @@ modified, prompt before closing it."
 
 (use-package flycheck
   :ensure t
-  :init (global-flycheck-mode))
+  :init (global-flycheck-mode)
+  ;; error marks in the right margin: the left one shows changed lines
+  :config (setq flycheck-indication-mode 'right-fringe))
+
+;; Changed lines: a coloured bar in the left margin next to each line
+;; added, changed or deleted since the last git commit.  Click a bar
+;; to see what changed there.
+(use-package diff-hl
+  :ensure t
+  ;; GNU ELPA's copy fails its signature check on some Emacs installs
+  :pin melpa
+  :config
+  (global-diff-hl-mode 1)
+  ;; update as you type, not only when the file is saved
+  (diff-hl-flydiff-mode 1)
+  ;; click a bar to see the change
+  (global-diff-hl-show-hunk-mouse-mode 1)
+  ;; and in folders shown as lists
+  (add-hook 'dired-mode-hook #'diff-hl-dired-mode))
 
 (use-package flycheck-pos-tip
   :ensure t)
