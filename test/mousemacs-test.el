@@ -526,6 +526,140 @@ including when another program (such as Claude) changes the file."
               (kill-buffer buffer))))
       (delete-directory dir t))))
 
+;;;; Areas: the editor and the dock
+
+(defmacro mousemacs-test-with-areas (&rest body)
+  "Run BODY in a one-window frame; afterwards close the dock and kill
+buffers whose names start with \"mm-test\"."
+  `(save-window-excursion
+     (delete-other-windows)
+     (let ((mousemacs-dock-side 'bottom))
+       (set-frame-parameter nil 'mousemacs-dock-size nil)
+       (unwind-protect (progn ,@body)
+         (dolist (b (buffer-list))
+           (when (string-prefix-p "mm-test" (buffer-name b))
+             (with-current-buffer b (set-buffer-modified-p nil))
+             (kill-buffer b)))
+         (when (mousemacs-dock-window) (mousemacs-dock-hide))))))
+
+(defun mousemacs-test-output (name)
+  "A buffer like a build log, which goes in the dock."
+  (with-current-buffer (get-buffer-create name)
+    (compilation-mode)
+    (current-buffer)))
+
+(ert-deftest mousemacs-test-areas ()
+  "Files go in the editor and output in the dock, each in its place."
+  (mousemacs-test-with-areas
+   (let ((file-window (selected-window))
+         (file (get-buffer-create "mm-test-file"))
+         (log (mousemacs-test-output "mm-test-log")))
+     (should (eq (mousemacs-buffer-area file) 'editor))
+     (should (eq (mousemacs-buffer-area log) 'dock))
+     (should (eq (mousemacs-buffer-area (get-buffer-create "*Warnings*")) 'dock))
+     (should (eq (mousemacs-buffer-area (get-buffer-create "*Help*")) nil))
+     ;; output opens the dock below the editor
+     (let ((dock (display-buffer log)))
+       (should (eq dock (mousemacs-dock-window)))
+       (should (eq (window-in-direction 'below file-window) dock))
+       ;; a file shown from the dock goes in the editor, not the dock
+       (with-selected-window dock
+         (switch-to-buffer file))
+       (should (eq (window-buffer file-window) file))
+       (should (eq (window-buffer dock) log))
+       ;; more output goes in the same dock, as another tab
+       (let ((log2 (mousemacs-test-output "mm-test-log2")))
+         (should (eq (display-buffer log2) dock))
+         (should (= (length (window-list)) 2))
+         (with-selected-window dock
+           (should (memq log (mousemacs-tabs)))
+           (should (memq log2 (mousemacs-tabs)))
+           (should-not (memq file (mousemacs-tabs))))
+         (with-selected-window file-window
+           (should (memq file (mousemacs-tabs)))
+           (should-not (memq log (mousemacs-tabs)))))))))
+
+(ert-deftest mousemacs-test-dock-closes-when-empty ()
+  (mousemacs-test-with-areas
+   (let ((log (mousemacs-test-output "mm-test-log"))
+         (log2 (mousemacs-test-output "mm-test-log2")))
+     (display-buffer log)
+     (display-buffer log2)
+     (let ((dock (mousemacs-dock-window)))
+       (kill-buffer log2)
+       (should (eq (window-buffer dock) log)) ; the other dock tab
+       (kill-buffer log)
+       (should-not (window-live-p dock))
+       (should (= (length (window-list)) 1))))))
+
+(ert-deftest mousemacs-test-editor-never-shows-dock-buffers ()
+  "Closing a file shows another file, not something from the dock."
+  (mousemacs-test-with-areas
+   (let ((a (get-buffer-create "mm-test-a"))
+         (b (get-buffer-create "mm-test-b"))
+         (log (mousemacs-test-output "mm-test-log")))
+     (switch-to-buffer a)
+     (display-buffer log)
+     (switch-to-buffer b)
+     (with-selected-window (mousemacs-dock-window) (switch-to-buffer log))
+     (kill-buffer b)
+     (should-not (eq (mousemacs-buffer-area (window-buffer)) 'dock)))))
+
+(ert-deftest mousemacs-test-dock-toggle-keeps-size ()
+  "The dock can be resized, and opens again at that size."
+  (mousemacs-test-with-areas
+   (let ((log (mousemacs-test-output "mm-test-log")))
+     (display-buffer log)
+     (let ((dock (mousemacs-dock-window)))
+       (should (> (window-resizable dock 2) 0))
+       (window-resize dock 2)
+       (let ((height (window-total-height dock)))
+         (mousemacs-dock-toggle)
+         (should-not (mousemacs-dock-window))
+         (mousemacs-dock-toggle)
+         (should (eq (window-buffer (mousemacs-dock-window)) log))
+         (should (<= (abs (- (window-total-height (mousemacs-dock-window)) height)) 1)))))))
+
+(ert-deftest mousemacs-test-dock-on-the-right ()
+  (mousemacs-test-with-areas
+   (let ((file-window (selected-window))
+         (log (mousemacs-test-output "mm-test-log")))
+     (display-buffer log)
+     (mousemacs-set-dock-side 'right)
+     (should (eq (window-in-direction 'right file-window) (mousemacs-dock-window)))
+     (should (eq (window-buffer (mousemacs-dock-window)) log))
+     (should (= (length (window-list)) 2)))))
+
+(ert-deftest mousemacs-test-move-tab-between-areas ()
+  "Move to Dock and Move to Editor, from the tab menu."
+  (mousemacs-test-with-areas
+   (let ((file-window (selected-window))
+         (notes (get-buffer-create "mm-test-notes"))
+         (log (mousemacs-test-output "mm-test-log")))
+     (switch-to-buffer notes)
+     (display-buffer log)
+     (let ((mousemacs-tab-menu-buffer notes))
+       (mousemacs-tab-move-to-dock))
+     (should (eq (window-buffer (mousemacs-dock-window)) notes))
+     (should-not (eq (window-buffer file-window) notes))
+     (let ((mousemacs-tab-menu-buffer log))
+       (mousemacs-tab-move-to-editor))
+     (should (eq (window-buffer file-window) log))
+     (should (eq (window-buffer (mousemacs-dock-window)) notes)))))
+
+(ert-deftest mousemacs-test-only-window-keeps-dock ()
+  "View Only Current Window in the editor leaves the dock open."
+  (mousemacs-test-with-areas
+   (let ((log (mousemacs-test-output "mm-test-log")))
+     (display-buffer log)
+     (split-window-right)
+     (mousemacs-only-window)
+     (should (mousemacs-dock-window))
+     (should (= (length (window-list)) 2)))))
+
+(ert-deftest mousemacs-test-no-popwin ()
+  (should-not (bound-and-true-p popwin-mode)))
+
 ;;;; Byte compilation
 
 (ert-deftest mousemacs-test-byte-compile ()
