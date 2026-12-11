@@ -628,11 +628,31 @@ New buffers are added at the end. Used as `tab-line-tabs-function'."
   (interactive)
   (kill-new (file-name-nondirectory (mousemacs-tab-menu-file))))
 
+(defun mousemacs-tab-renamable-p ()
+  "Non-nil if the right-clicked tab can be renamed: not a file's tab,
+whose name is the file's."
+  (and (buffer-live-p mousemacs-tab-menu-buffer)
+       (not (buffer-file-name mousemacs-tab-menu-buffer))
+       (not (with-current-buffer mousemacs-tab-menu-buffer
+              (derived-mode-p 'dired-mode)))))
+
+(defun mousemacs-tab-rename (name)
+  "Rename the right-clicked tab to NAME."
+  (interactive
+   (list (read-string "Rename tab to: "
+                      (buffer-name mousemacs-tab-menu-buffer))))
+  (unless (string-empty-p (string-trim name))
+    (with-current-buffer mousemacs-tab-menu-buffer
+      (rename-buffer (string-trim name) t))
+    (mousemacs-tabs-refresh)))
+
 (defun mousemacs-tab-menu ()
   "Menu shown when right-clicking a tab."
   `(,(buffer-name mousemacs-tab-menu-buffer)
     ["Close Tab" mousemacs-tab-close]
     ["Close All Other Tabs" mousemacs-tab-close-others]
+    ["Rename Tab..." mousemacs-tab-rename
+     :active (mousemacs-tab-renamable-p)]
     "--"
     ["Save" mousemacs-tab-save]
     ["Save As" mousemacs-tab-save-as]
