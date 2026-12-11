@@ -557,7 +557,13 @@ buffers whose names start with \"mm-test\"."
      (should (eq (mousemacs-buffer-area file) 'editor))
      (should (eq (mousemacs-buffer-area log) 'dock))
      (should (eq (mousemacs-buffer-area (get-buffer-create "*Warnings*")) 'dock))
-     (should (eq (mousemacs-buffer-area (get-buffer-create "*Help*")) nil))
+     ;; other *special* buffers have a home too: the editor
+     (should (eq (mousemacs-buffer-area (get-buffer-create "*mm-test-special*")) 'editor))
+     ;; hidden buffers and completion lists are left to Emacs
+     (should (eq (mousemacs-buffer-area (get-buffer-create " *mm-test-hidden*")) nil))
+     (with-current-buffer (get-buffer-create "*mm-test-completions*")
+       (completion-list-mode)
+       (should (eq (mousemacs-buffer-area (current-buffer)) nil)))
      ;; output opens the dock below the editor
      (let ((dock (display-buffer log)))
        (should (eq dock (mousemacs-dock-window)))
@@ -666,6 +672,68 @@ the dock; the dock comes back with its tabs."
      (select-window (mousemacs-dock-window))
      (mousemacs-only-window)
      (should (= (length (window-list)) 1)))))
+
+(ert-deftest mousemacs-test-open-in-other-window ()
+  "\"Open in other window\" uses another editor window, splitting the
+editor if needed, never the dock."
+  (mousemacs-test-with-areas
+   (let ((file-window (selected-window))
+         (a (get-buffer-create "mm-test-a"))
+         (b (get-buffer-create "mm-test-b"))
+         (log (mousemacs-test-output "mm-test-log")))
+     (switch-to-buffer a)
+     (display-buffer log)
+     (switch-to-buffer-other-window b)
+     (should (eq (window-buffer file-window) a))      ; not replaced
+     (should (eq (window-buffer (selected-window)) b))
+     (should (eq (mousemacs-window-area (selected-window)) 'editor))
+     (should (eq (window-buffer (mousemacs-dock-window)) log))
+     ;; with two editor windows, the other one is reused, no new split
+     (select-window file-window)
+     (let ((count (length (window-list))))
+       (pop-to-buffer (get-buffer-create "mm-test-c") '(nil (inhibit-same-window . t)))
+       (should (= (length (window-list)) count))
+       (should (eq (window-buffer file-window) a))))))
+
+(ert-deftest mousemacs-test-special-buffers-dont-split ()
+  "A *special* buffer opens as an editor tab, not a new split."
+  (mousemacs-test-with-areas
+   (let ((special (get-buffer-create "*mm-test-special*")))
+     (unwind-protect
+         (progn
+           (display-buffer special)
+           (should (= (length (window-list)) 1))
+           (should (eq (window-buffer) special)))
+       (kill-buffer special)))))
+
+(ert-deftest mousemacs-test-dock-not-borrowed ()
+  "Emacs's own placement never puts other buffers in the dock."
+  (mousemacs-test-with-areas
+   (let ((log (mousemacs-test-output "mm-test-log"))
+         (hidden (get-buffer-create " mm-test-hidden")))
+     (unwind-protect
+         (progn
+           (display-buffer log)
+           (let ((dock (mousemacs-dock-window)))
+             (display-buffer hidden '(display-buffer-use-some-window))
+             (should (eq (window-buffer dock) log))))
+       (kill-buffer hidden)))))
+
+(ert-deftest mousemacs-test-auto-save ()
+  "Unsaved changes are auto-saved (for recovery after a crash), away
+from the file itself."
+  (should auto-save-default)
+  (let* ((file (make-temp-file "mm-test-autosave" nil ".txt"))
+         (buffer (find-file-noselect file)))
+    (unwind-protect
+        (with-current-buffer buffer
+          ;; (batch Emacs doesn't auto-save, so check where it would)
+          (should-not (equal (file-name-directory (make-auto-save-file-name))
+                             (file-name-directory file))))
+      (with-current-buffer buffer (set-buffer-modified-p nil))
+      (kill-buffer buffer)
+      (delete-file file)))
+  (should (lookup-key menu-bar-file-menu [mousemacs-recover])))
 
 (ert-deftest mousemacs-test-no-popwin ()
   (should-not (bound-and-true-p popwin-mode)))

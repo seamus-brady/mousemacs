@@ -41,6 +41,9 @@
   (expand-file-name "data/" user-emacs-directory))
 
 (use-package no-littering :ensure t)
+;; recovery copies (auto-save) go in var/auto-save/, not next to files
+(when (fboundp 'no-littering-theme-backups)
+  (no-littering-theme-backups))
 
 
 ;; exclude the config/data dirs from recentf
@@ -89,7 +92,10 @@
   (fset 'yes-or-no-p 'y-or-n-p))
 
 (setq
- auto-save-default nil
+ ;; auto-save keeps a recovery copy of unsaved changes (in
+ ;; var/auto-save/, not next to your files), so a crash or a frozen
+ ;; Emacs doesn't lose them: File > Recover Unsaved Changes
+ auto-save-default t
  backup-inhibited t
  confirm-nonexistent-file-or-buffer nil
  create-lockfiles nil
@@ -509,20 +515,25 @@ nil means decide from the kind of buffer (see `mousemacs-buffer-area').")
   '(dired-mode help-mode helpful-mode Info-mode Man-mode eww-mode)
   "Modes whose buffers go in the editor, besides files and Untitled.")
 
+(defvar mousemacs-unplaced-modes
+  '(completion-list-mode minibuffer-mode minibuffer-inactive-mode)
+  "Modes whose buffers Emacs places itself (completion lists and the like).")
+
 (defun mousemacs-buffer-area (buffer)
-  "Where BUFFER goes: `dock', `editor', or nil for Emacs to decide."
+  "Where BUFFER goes: `dock', `editor', or nil for Emacs to decide.
+Hidden buffers (named with a leading space) and completion lists are
+left to Emacs; any other *special* buffer goes in the editor."
   (with-current-buffer buffer
     (cond
      (mousemacs-buffer-area)
+     ((or (string-prefix-p " " (buffer-name))
+          (apply #'derived-mode-p mousemacs-unplaced-modes))
+      nil)
      ((or (apply #'derived-mode-p mousemacs-dock-modes)
           (seq-some (lambda (re) (string-match-p re (buffer-name)))
                     mousemacs-dock-buffer-names))
       'dock)
-     ((or buffer-file-name
-          (apply #'derived-mode-p mousemacs-editor-modes)
-          ;; Untitled and other ordinary buffers; not *special* ones
-          (not (string-match-p "\\`[ *]" (buffer-name))))
-      'editor))))
+     (t 'editor))))
 
 (defun mousemacs-window-area (window)
   "The area WINDOW belongs to: `dock', `editor', or nil (explorer,
@@ -556,14 +567,32 @@ window used last, or nil."
 
 ;;; Showing buffers in their area
 
+(defun mousemacs--editor-windows ()
+  "The editor's windows, most recently used first."
+  (sort (seq-filter (lambda (w) (eq (mousemacs-window-area w) 'editor))
+                    (window-list nil 'no-mini))
+        (lambda (a b) (> (window-use-time a) (window-use-time b)))))
+
 (defun mousemacs-display-in-editor (buffer alist)
   "Show BUFFER in the editor: in the selected editor window, or the
-one used last.  For `display-buffer-alist'."
-  (let ((window (or (mousemacs-editor-window)
-                    ;; only the dock is left: make room above it
-                    (let ((dock (mousemacs-dock-window)))
-                      (and dock (split-window dock nil (if (eq mousemacs-dock-side 'right)
-                                                           'left 'above)))))))
+one used last.  When asked for another window (\"open in other
+window\"), use another editor window, splitting one if needed.  For
+`display-buffer-alist'."
+  (let* ((other (cdr (assq 'inhibit-same-window alist)))
+         (current (mousemacs-editor-window))
+         (window
+          (cond
+           ((and other current (eq current (selected-window)))
+            (or (seq-find (lambda (w) (not (eq w current))) (mousemacs--editor-windows))
+                ;; split it: side by side if there's room
+                (let ((new (split-window current nil (if (>= (window-total-width current) 120)
+                                                         'right 'below))))
+                  (prog1 new (setq alist (cons '(window-new . t) alist))))))
+           (current)
+           ;; only the dock is left: make room above it
+           (t (let ((dock (mousemacs-dock-window)))
+                (and dock (split-window dock nil (if (eq mousemacs-dock-side 'right)
+                                                     'left 'above))))))))
     (when window
       (window--display-buffer buffer window 'reuse alist))))
 
@@ -596,6 +625,9 @@ one used last.  For `display-buffer-alist'."
   (let ((window (or (mousemacs-dock-window) (mousemacs--make-dock))))
     (with-current-buffer buffer (setq mousemacs--docked t))
     (prog1 (window--display-buffer buffer window 'reuse alist)
+      ;; showing a buffer clears the dedication: keep the dock softly
+      ;; dedicated, so Emacs's own placement never borrows it
+      (set-window-dedicated-p window 'mousemacs-dock)
       (mousemacs-tabs-refresh))))
 
 (defun mousemacs--dock-buffer-p (buffer-or-name &rest _)
@@ -640,6 +672,14 @@ the dock if there is none."
       (mousemacs--leave-dock window (current-buffer)))))
 (add-hook 'kill-buffer-hook #'mousemacs--buffer-killed)
 
+;; File > Recover Unsaved Changes: get back what auto-save kept after a
+;; crash or a frozen Emacs
+(define-key-after menu-bar-file-menu [mousemacs-recover]
+  '(menu-item "Recover Unsaved Changes..." recover-this-file
+              :enable buffer-file-name
+              :help "Get back unsaved changes kept by auto-save after a crash")
+  'revert-buffer)
+
 ;;; The dock's commands
 
 (defun mousemacs-dock-hide ()
@@ -652,6 +692,7 @@ the dock if there is none."
           (delete-window dock)
         ;; it fills the frame: show the editor in it instead
         (set-window-parameter dock 'mousemacs-dock nil)
+        (set-window-dedicated-p dock nil)
         (switch-to-prev-buffer dock)))))
 
 (defun mousemacs-dock-show ()
