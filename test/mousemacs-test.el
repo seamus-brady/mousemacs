@@ -650,15 +650,22 @@ buffers whose names start with \"mm-test\"."
      (should (eq (window-buffer file-window) log))
      (should (eq (window-buffer (mousemacs-dock-window)) notes)))))
 
-(ert-deftest mousemacs-test-only-window-keeps-dock ()
-  "View Only Current Window in the editor leaves the dock open."
+(ert-deftest mousemacs-test-only-window-means-only ()
+  "View Only Current Window shows just that window, from the editor or
+the dock; the dock comes back with its tabs."
   (mousemacs-test-with-areas
-   (let ((log (mousemacs-test-output "mm-test-log")))
+   (let ((file-window (selected-window))
+         (log (mousemacs-test-output "mm-test-log")))
      (display-buffer log)
      (split-window-right)
      (mousemacs-only-window)
-     (should (mousemacs-dock-window))
-     (should (= (length (window-list)) 2)))))
+     (should (equal (window-list) (list file-window)))
+     (mousemacs-dock-toggle)
+     (should (eq (window-buffer (mousemacs-dock-window)) log))
+     ;; from the dock
+     (select-window (mousemacs-dock-window))
+     (mousemacs-only-window)
+     (should (= (length (window-list)) 1)))))
 
 (ert-deftest mousemacs-test-no-popwin ()
   (should-not (bound-and-true-p popwin-mode)))
