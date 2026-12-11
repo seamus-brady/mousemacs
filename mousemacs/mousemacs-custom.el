@@ -44,6 +44,25 @@ Set to nil to leave the default font alone."
   "Height of the text font in 1/10 pt, or nil to leave it alone."
   :type '(choice (const :tag "Unchanged" nil) integer))
 
+(defcustom mousemacs-dock-side 'bottom
+  "Where the dock goes: `bottom' or `right'.
+The dock holds terminals and output (warnings, logs, search results)
+as tabs, apart from the files in the editor."
+  :type '(choice (const bottom) (const right))
+  :group 'mousemacs)
+
+(defcustom mousemacs-dock-size 0.3
+  "The dock's share of the frame's height when it first opens at the
+bottom.  Drag its edge to resize it; it keeps that size."
+  :type 'number
+  :group 'mousemacs)
+
+(defcustom mousemacs-dock-width 0.4
+  "The dock's share of the frame's width when it first opens on the
+right.  Drag its edge to resize it; it keeps that size."
+  :type 'number
+  :group 'mousemacs)
+
 (provide 'mousemacs-custom)
 
 ;;; mousemacs-custom.el ends here

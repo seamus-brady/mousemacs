@@ -469,13 +469,242 @@ modified, prompt before closing it."
 (use-package imenu-anywhere :ensure t)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;;; Clean up emacs windows with a popup window manager
+;;; Areas: the editor and the dock
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-(use-package popwin
-  :ensure t
-  :config
-  (popwin-mode t))
+;; Every buffer has a home, so nothing pops up in a random window:
+;;
+;; - the editor (the main windows) holds files, Untitled buffers,
+;;   folders and help, as tabs;
+;; - the dock, one window at the bottom (or right: see
+;;   `mousemacs-dock-side'), holds terminals and output (warnings,
+;;   logs, search results), as tabs;
+;; - the file explorer is on the left.
+;;
+;; Each area shows only its own tabs.  The dock opens when something
+;; goes in it, and can be resized by dragging its edge.  Right-click a
+;; tab to move it to the other area.
+
+(defvar-local mousemacs-buffer-area nil
+  "Where this buffer goes: `dock' or `editor'.
+nil means decide from the kind of buffer (see `mousemacs-buffer-area').")
+(put 'mousemacs-buffer-area 'permanent-local t)
+
+(defvar-local mousemacs--docked nil
+  "Non-nil once this buffer has been shown in the dock: it has a dock tab.")
+(put 'mousemacs--docked 'permanent-local t)
+
+(defvar mousemacs-dock-modes
+  '(compilation-mode occur-mode xref--xref-buffer-mode messages-buffer-mode
+    flycheck-error-list-mode debugger-mode comint-mode eshell-mode term-mode
+    vterm-mode eat-mode)
+  "Modes whose buffers go in the dock (and modes derived from them).")
+
+(defvar mousemacs-dock-buffer-names
+  '("\\`\\*Warnings\\*\\'" "\\`\\*Compile-Log\\*\\'" "\\`\\*Backtrace\\*\\'"
+    "\\`\\*\\(Async \\)?Shell Command")
+  "Names (regexps) of buffers that go in the dock.")
+
+(defvar mousemacs-editor-modes
+  '(dired-mode help-mode helpful-mode Info-mode Man-mode eww-mode)
+  "Modes whose buffers go in the editor, besides files and Untitled.")
+
+(defun mousemacs-buffer-area (buffer)
+  "Where BUFFER goes: `dock', `editor', or nil for Emacs to decide."
+  (with-current-buffer buffer
+    (cond
+     (mousemacs-buffer-area)
+     ((or (apply #'derived-mode-p mousemacs-dock-modes)
+          (seq-some (lambda (re) (string-match-p re (buffer-name)))
+                    mousemacs-dock-buffer-names))
+      'dock)
+     ((or buffer-file-name
+          (apply #'derived-mode-p mousemacs-editor-modes)
+          ;; Untitled and other ordinary buffers; not *special* ones
+          (not (string-match-p "\\`[ *]" (buffer-name))))
+      'editor))))
+
+(defun mousemacs-window-area (window)
+  "The area WINDOW belongs to: `dock', `editor', or nil (explorer,
+minibuffer)."
+  (cond ((window-parameter window 'mousemacs-dock) 'dock)
+        ((or (window-minibuffer-p window)
+             (window-parameter window 'window-side))
+         nil)
+        (t 'editor)))
+
+(defun mousemacs-dock-window (&optional frame)
+  "The dock's window, if it is open."
+  (seq-find (lambda (w) (window-parameter w 'mousemacs-dock))
+            (window-list frame 'no-mini)))
+
+(defun mousemacs-editor-window ()
+  "The selected window if it is in the editor, else the editor
+window used last, or nil."
+  (if (eq (mousemacs-window-area (selected-window)) 'editor)
+      (selected-window)
+    (car (sort (seq-filter (lambda (w) (eq (mousemacs-window-area w) 'editor))
+                           (window-list nil 'no-mini))
+               (lambda (a b) (> (window-use-time a) (window-use-time b)))))))
+
+(defun mousemacs--dock-buffers ()
+  "Buffers with a dock tab, most recently used first."
+  (seq-filter (lambda (b)
+                (and (buffer-local-value 'mousemacs--docked b)
+                     (eq (mousemacs-buffer-area b) 'dock)))
+              (buffer-list)))
+
+;;; Showing buffers in their area
+
+(defun mousemacs-display-in-editor (buffer alist)
+  "Show BUFFER in the editor: in the selected editor window, or the
+one used last.  For `display-buffer-alist'."
+  (let ((window (or (mousemacs-editor-window)
+                    ;; only the dock is left: make room above it
+                    (let ((dock (mousemacs-dock-window)))
+                      (and dock (split-window dock nil (if (eq mousemacs-dock-side 'right)
+                                                           'left 'above)))))))
+    (when window
+      (window--display-buffer buffer window 'reuse alist))))
+
+(defun mousemacs--dock-fraction ()
+  (or (frame-parameter nil 'mousemacs-dock-size)
+      (if (eq mousemacs-dock-side 'right) mousemacs-dock-width mousemacs-dock-size)))
+
+(defun mousemacs--remember-dock-size (dock)
+  "Remember DOCK's size, so it opens at that size next time."
+  (let* ((right (eq mousemacs-dock-side 'right))
+         (main (window-main-window))
+         (total (if right (window-total-width main) (window-total-height main)))
+         (size (if right (window-total-width dock) (window-total-height dock))))
+    (when (> total 0)
+      (set-frame-parameter nil 'mousemacs-dock-size (/ (float size) total)))))
+
+(defun mousemacs--make-dock ()
+  "Open the dock's window, empty, and return it."
+  (let* ((right (eq mousemacs-dock-side 'right))
+         (main (window-main-window))
+         (total (if right (window-total-width main) (window-total-height main)))
+         (size (max (round (* (mousemacs--dock-fraction) total))
+                    (if right window-min-width window-min-height)))
+         (window (split-window main (- size) (if right 'right 'below))))
+    (set-window-parameter window 'mousemacs-dock t)
+    ;; View Only Current Window in the editor leaves the dock open
+    (set-window-parameter window 'no-delete-other-windows t)
+    window))
+
+(defun mousemacs-display-in-dock (buffer alist)
+  "Show BUFFER in the dock, opening it if needed.  For `display-buffer-alist'."
+  (let ((window (or (mousemacs-dock-window) (mousemacs--make-dock))))
+    (with-current-buffer buffer (setq mousemacs--docked t))
+    (prog1 (window--display-buffer buffer window 'reuse alist)
+      (mousemacs-tabs-refresh))))
+
+(defun mousemacs--dock-buffer-p (buffer-or-name &rest _)
+  (let ((buffer (get-buffer buffer-or-name)))
+    (and buffer (eq (mousemacs-buffer-area buffer) 'dock))))
+
+(defun mousemacs--editor-buffer-p (buffer-or-name &rest _)
+  (let ((buffer (get-buffer buffer-or-name)))
+    (and buffer (eq (mousemacs-buffer-area buffer) 'editor))))
+
+(add-to-list 'display-buffer-alist
+             '(mousemacs--editor-buffer-p
+               (display-buffer-reuse-window mousemacs-display-in-editor)))
+(add-to-list 'display-buffer-alist
+             '(mousemacs--dock-buffer-p
+               (display-buffer-reuse-window mousemacs-display-in-dock)))
+
+;; Switching buffers (clicking a tab, opening a file from the file
+;; explorer...) follows the same rules, so a file never opens in the dock
+(setq switch-to-buffer-obey-display-actions t)
+
+;; When a window's buffer is closed, show another from the same area
+(defun mousemacs--other-area-p (window buffer _bury-or-kill)
+  (if (eq (mousemacs-window-area window) 'dock)
+      (not (and (buffer-local-value 'mousemacs--docked buffer)
+                (eq (mousemacs-buffer-area buffer) 'dock)))
+    (eq (mousemacs-buffer-area buffer) 'dock)))
+(setq switch-to-prev-buffer-skip #'mousemacs--other-area-p)
+
+(defun mousemacs--leave-dock (window buffer)
+  "Stop showing BUFFER in dock WINDOW: show another dock tab, or close
+the dock if there is none."
+  (let ((next (seq-find (lambda (b) (not (eq b buffer))) (mousemacs--dock-buffers))))
+    (cond (next (set-window-buffer window next))
+          ((window-deletable-p window)
+           (mousemacs--remember-dock-size window)
+           (delete-window window)))))
+
+(defun mousemacs--buffer-killed ()
+  (dolist (window (get-buffer-window-list (current-buffer) nil t))
+    (when (window-parameter window 'mousemacs-dock)
+      (mousemacs--leave-dock window (current-buffer)))))
+(add-hook 'kill-buffer-hook #'mousemacs--buffer-killed)
+
+;;; The dock's commands
+
+(defun mousemacs-dock-hide ()
+  "Close the dock (its tabs stay, to show again)."
+  (interactive)
+  (let ((dock (mousemacs-dock-window)))
+    (when dock
+      (mousemacs--remember-dock-size dock)
+      (if (window-deletable-p dock)
+          (delete-window dock)
+        ;; it fills the frame: show the editor in it instead
+        (set-window-parameter dock 'mousemacs-dock nil)
+        (set-window-parameter dock 'no-delete-other-windows nil)
+        (switch-to-prev-buffer dock)))))
+
+(defun mousemacs-dock-show ()
+  "Open the dock, with the tab used last."
+  (interactive)
+  (let ((buffer (car (mousemacs--dock-buffers))))
+    (if buffer
+        (pop-to-buffer buffer)
+      (message "The dock is empty: terminals and output (warnings, logs) open there"))))
+
+(defun mousemacs-dock-toggle ()
+  "Open or close the dock."
+  (interactive)
+  (if (mousemacs-dock-window) (mousemacs-dock-hide) (mousemacs-dock-show)))
+
+(defun mousemacs-set-dock-side (side)
+  "Put the dock at SIDE, `bottom' or `right', moving it if it is open."
+  (let ((dock (mousemacs-dock-window)))
+    (if (not dock)
+        (setq mousemacs-dock-side side)
+      (let ((buffer (window-buffer dock))
+            (selected (eq dock (selected-window))))
+        (delete-window dock)
+        (setq mousemacs-dock-side side)
+        (set-frame-parameter nil 'mousemacs-dock-size nil)
+        (let ((window (display-buffer buffer)))
+          (when selected (select-window window)))))))
+
+(defun mousemacs-dock-at-bottom ()
+  "Put the dock at the bottom."
+  (interactive)
+  (mousemacs-set-dock-side 'bottom))
+
+(defun mousemacs-dock-at-right ()
+  "Put the dock on the right."
+  (interactive)
+  (mousemacs-set-dock-side 'right))
+
+(defun mousemacs-move-buffer (buffer area)
+  "Move BUFFER to AREA, `dock' or `editor', and show it there."
+  (with-current-buffer buffer
+    (setq mousemacs-buffer-area area)
+    (setq mousemacs--docked (eq area 'dock)))
+  (dolist (window (get-buffer-window-list buffer nil t))
+    (unless (eq (mousemacs-window-area window) area)
+      (if (eq (mousemacs-window-area window) 'dock)
+          (mousemacs--leave-dock window buffer)
+        (switch-to-prev-buffer window))))
+  (pop-to-buffer buffer)
+  (mousemacs-tabs-refresh))
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -539,10 +768,22 @@ Special buffers such as *Messages* only get a tab while current."
          (or (eq buffer (current-buffer))
              (not (string-prefix-p "*" name))))))
 
+(defun mousemacs-tab-in-area-p (buffer window)
+  "Non-nil if BUFFER has a tab in WINDOW's area: the dock shows the
+dock's buffers, the editor everything else."
+  (if (eq (mousemacs-window-area window) 'dock)
+      (and (buffer-local-value 'mousemacs--docked buffer)
+           (eq (mousemacs-buffer-area buffer) 'dock))
+    (and (mousemacs-tab-buffer-p buffer)
+         (not (eq (mousemacs-buffer-area buffer) 'dock)))))
+
 (defun mousemacs-tabs ()
   "Return the buffers to show as tabs, keeping their tab order.
-New buffers are added at the end. Used as `tab-line-tabs-function'."
-  (let ((buffers (seq-filter #'mousemacs-tab-buffer-p (buffer-list))))
+New buffers are added at the end. Used as `tab-line-tabs-function'.
+Each area (editor, dock) has its own tabs."
+  (let* ((window (selected-window))
+         (buffers (seq-filter (lambda (b) (mousemacs-tab-in-area-p b window))
+                              (buffer-list))))
     (setq mousemacs-tab-order
           (append (seq-filter (lambda (b) (memq b buffers)) mousemacs-tab-order)
                   (seq-remove (lambda (b) (memq b mousemacs-tab-order)) buffers)))))
@@ -692,11 +933,27 @@ whose name is the file's."
     ["Split Window Left/Right" mousemacs-split-window-right]
     ["View Only Current Window" mousemacs-only-window]
     "--"
+    ["Move to Dock" mousemacs-tab-move-to-dock
+     :visible (not (eq (mousemacs-buffer-area mousemacs-tab-menu-buffer) 'dock))]
+    ["Move to Editor" mousemacs-tab-move-to-editor
+     :visible (eq (mousemacs-buffer-area mousemacs-tab-menu-buffer) 'dock)]
+    ["Show/Hide Dock" mousemacs-dock-toggle]
+    "--"
     ["Open Emacs Shell" shell]
     "--"
     ["Toggle File Explorer" neotree-toggle]
     "--"
     ["Open Buffer List" buffer-menu]))
+
+(defun mousemacs-tab-move-to-dock ()
+  "Move the right-clicked tab to the dock."
+  (interactive)
+  (mousemacs-move-buffer mousemacs-tab-menu-buffer 'dock))
+
+(defun mousemacs-tab-move-to-editor ()
+  "Move the right-clicked tab to the editor."
+  (interactive)
+  (mousemacs-move-buffer mousemacs-tab-menu-buffer 'editor))
 
 (defun mousemacs-tab-context-menu (event)
   "Pop up the mousemacs menu for the tab under mouse EVENT.
@@ -802,7 +1059,13 @@ one is a side window such as the file explorer."
         ["Split Window Left/Right" mousemacs-split-window-right]
         ["View Only Current Window" mousemacs-only-window]
         ["Close Current Window" delete-window]
-        ["Close Current Window (and Buffer)" kill-buffer-and-window]))
+        ["Close Current Window (and Buffer)" kill-buffer-and-window]
+        "--"
+        ["Show/Hide Dock" mousemacs-dock-toggle]
+        ["Dock at the Bottom" mousemacs-dock-at-bottom
+         :style radio :selected (eq mousemacs-dock-side 'bottom)]
+        ["Dock on the Right" mousemacs-dock-at-right
+         :style radio :selected (eq mousemacs-dock-side 'right)]))
 
 ;; Buffer menu
 (easy-menu-add-item nil '("edit") (list
