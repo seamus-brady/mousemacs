@@ -239,10 +239,10 @@ then kill the buffers."
            (with-current-buffer b (set-buffer-modified-p nil))
            (kill-buffer b))))))
 
-(defun mousemacs-test-tab-posn (buffer)
-  "A mouse position on the tab for BUFFER, as tab-line produces."
+(defun mousemacs-test-tab-posn (buffer &optional window)
+  "A mouse position on the tab for BUFFER in WINDOW, as tab-line produces."
   (let ((str (propertize " tab " 'tab buffer)))
-    (list (selected-window) 'tab-line '(0 . 0) 0 (cons str 1)
+    (list (or window (selected-window)) 'tab-line '(0 . 0) 0 (cons str 1)
           nil '(0 . 0) nil '(0 . 0) '(0 . 0))))
 
 (defun mousemacs-test-only-tabs (buffers)
@@ -416,6 +416,45 @@ size, never italic."
         (when (buffer-live-p dirty)
           (with-current-buffer dirty (set-buffer-modified-p nil))
           (kill-buffer dirty))))))
+
+(ert-deftest mousemacs-test-tab-menu-selects-tab-window ()
+  "Window items on a tab's menu act on that tab's window."
+  (mousemacs-test-with-buffers (a b)
+    (save-window-excursion
+      (delete-other-windows)
+      (switch-to-buffer a)
+      (let ((a-window (selected-window))
+            (b-window (split-window-right)))
+        (set-window-buffer b-window b)
+        (select-window a-window)
+        (cl-letf (((symbol-function 'popup-menu) #'ignore))
+          (mousemacs-tab-context-menu
+           (list 'down-mouse-3 (mousemacs-test-tab-posn b b-window))))
+        (should (eq (selected-window) b-window))))))
+
+(ert-deftest mousemacs-test-window-commands-with-explorer-selected ()
+  "Split Window and View Only Current Window work when the file
+explorer (a side window) is selected."
+  (save-window-excursion
+    (delete-other-windows)
+    (let* ((main (selected-window))
+           (explorer (display-buffer-in-side-window
+                      (get-buffer-create " *mousemacs-test-explorer*")
+                      '((side . left)))))
+      (unwind-protect
+          (progn
+            (select-window explorer)
+            ;; Emacs's own File menu item uses them too
+            (should (eq (key-binding [menu-bar file one-window]) 'mousemacs-only-window))
+            (should (eq (command-remapping 'split-window-below) 'mousemacs-split-window-below))
+            (call-interactively (command-remapping 'split-window-below))
+            (should (eq (window-parent (selected-window)) (window-parent main)))
+            (should (= (length (window-list)) 3))
+            (select-window explorer)
+            (call-interactively (command-remapping 'delete-other-windows))
+            (should (= (length (window-list)) 1))
+            (should-not (window-parameter (selected-window) 'window-side)))
+        (kill-buffer " *mousemacs-test-explorer*")))))
 
 ;;;; Byte compilation
 
