@@ -589,8 +589,6 @@ one used last.  For `display-buffer-alist'."
                     (if right window-min-width window-min-height)))
          (window (split-window main (- size) (if right 'right 'below))))
     (set-window-parameter window 'mousemacs-dock t)
-    ;; View Only Current Window in the editor leaves the dock open
-    (set-window-parameter window 'no-delete-other-windows t)
     window))
 
 (defun mousemacs-display-in-dock (buffer alist)
@@ -654,7 +652,6 @@ the dock if there is none."
           (delete-window dock)
         ;; it fills the frame: show the editor in it instead
         (set-window-parameter dock 'mousemacs-dock nil)
-        (set-window-parameter dock 'no-delete-other-windows nil)
         (switch-to-prev-buffer dock)))))
 
 (defun mousemacs-dock-show ()
@@ -985,9 +982,14 @@ one is a side window such as the file explorer."
           window))))
 
 (defun mousemacs-only-window ()
-  "Show only the current window (closes the file explorer too)."
+  "Show only the current window (closes the file explorer and the dock
+too; Show/Hide Dock brings the dock back, with its tabs)."
   (interactive)
-  (delete-other-windows (mousemacs-main-window)))
+  (let ((window (mousemacs-main-window))
+        (dock (mousemacs-dock-window)))
+    (when (and dock (not (eq dock window)))
+      (mousemacs--remember-dock-size dock))
+    (delete-other-windows window)))
 
 (defun mousemacs-split-window-below ()
   "Split the current window into top and bottom."
