@@ -568,7 +568,8 @@ one used last.  For `display-buffer-alist'."
       (window--display-buffer buffer window 'reuse alist))))
 
 (defun mousemacs--dock-fraction ()
-  (or (frame-parameter nil 'mousemacs-dock-size) mousemacs-dock-size))
+  (or (frame-parameter nil 'mousemacs-dock-size)
+      (if (eq mousemacs-dock-side 'right) mousemacs-dock-width mousemacs-dock-size)))
 
 (defun mousemacs--remember-dock-size (dock)
   "Remember DOCK's size, so it opens at that size next time."

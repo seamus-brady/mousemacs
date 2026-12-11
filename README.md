@@ -24,6 +24,16 @@ Underneath Mousemacs is still Emacs.
 - Restart Emacs and Mousemacs will take a few moments to download and install all packages.
 
 
+## Windows: the editor and the dock
+
+Every buffer has a home, so nothing pops up in a random window:
+
+- **The editor** (the main windows) holds files, Untitled buffers, folders and help pages, as tabs.
+- **The dock**, one window at the bottom, holds terminals and output (warnings, logs, search results), as tabs. It opens when something goes in it and closes when its last tab does.
+- **The file explorer** is on the left.
+
+Each area has its own tabs. Drag the dock's edge to resize it; it keeps that size. Right-click a tab to **Move to Dock** or **Move to Editor**, or to **Show/Hide Dock**. The right-click menu's **Window** submenu can put the dock on the right instead (`mousemacs-dock-side`).
+
 ## Key Bindings
 
 - Standard key bindings for cut/copy/paste work.

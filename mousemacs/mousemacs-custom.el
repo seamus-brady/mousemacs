@@ -52,8 +52,14 @@ as tabs, apart from the files in the editor."
   :group 'mousemacs)
 
 (defcustom mousemacs-dock-size 0.3
-  "The dock's share of the frame's height (or width, on the right)
-when it first opens.  Drag its edge to resize it; it keeps that size."
+  "The dock's share of the frame's height when it first opens at the
+bottom.  Drag its edge to resize it; it keeps that size."
+  :type 'number
+  :group 'mousemacs)
+
+(defcustom mousemacs-dock-width 0.4
+  "The dock's share of the frame's width when it first opens on the
+right.  Drag its edge to resize it; it keeps that size."
   :type 'number
   :group 'mousemacs)
 

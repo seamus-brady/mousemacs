@@ -627,6 +627,9 @@ buffers whose names start with \"mm-test\"."
      (display-buffer log)
      (mousemacs-set-dock-side 'right)
      (should (eq (window-in-direction 'right file-window) (mousemacs-dock-window)))
+     ;; wide enough for a terminal
+     (should (>= (window-total-width (mousemacs-dock-window))
+                 (floor (* 0.35 (frame-width)))))
      (should (eq (window-buffer (mousemacs-dock-window)) log))
      (should (= (length (window-list)) 2)))))
 
