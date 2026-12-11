@@ -456,6 +456,21 @@ explorer (a side window) is selected."
             (should-not (window-parameter (selected-window) 'window-side)))
         (kill-buffer " *mousemacs-test-explorer*")))))
 
+(ert-deftest mousemacs-test-explorer-resizable ()
+  "The file explorer's edge can be dragged to resize it."
+  (save-window-excursion
+    (delete-other-windows)
+    (unwind-protect
+        (progn
+          (neotree-show)
+          (let ((explorer (neo-global--get-window)))
+            (should explorer)
+            (with-current-buffer (window-buffer explorer)
+              (should-not window-size-fixed))
+            (should (> (window-resizable explorer 5 t) 0))
+            (should (< (window-resizable explorer -5 t) 0))))
+      (neotree-hide))))
+
 (ert-deftest mousemacs-test-tab-rename ()
   "Tabs that aren't files can be renamed; file tabs keep the file's name."
   (let ((buffer (generate-new-buffer "mousemacs-test-rename"))
