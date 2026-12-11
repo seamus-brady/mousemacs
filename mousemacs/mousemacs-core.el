@@ -648,9 +648,9 @@ New buffers are added at the end. Used as `tab-line-tabs-function'."
     ["Copy File Name" mousemacs-tab-copy-file-name
      :active (mousemacs-tab-menu-file)]
     "--"
-    ["Split Window Top/Bottom" split-window-below]
-    ["Split Window Left/Right" split-window-right]
-    ["View Only Current Window" delete-other-windows]
+    ["Split Window Top/Bottom" mousemacs-split-window-below]
+    ["Split Window Left/Right" mousemacs-split-window-right]
+    ["View Only Current Window" mousemacs-only-window]
     "--"
     ["Open Emacs Shell" shell]
     "--"
@@ -659,12 +659,55 @@ New buffers are added at the end. Used as `tab-line-tabs-function'."
     ["Open Buffer List" buffer-menu]))
 
 (defun mousemacs-tab-context-menu (event)
-  "Pop up the mousemacs menu for the tab under mouse EVENT."
+  "Pop up the mousemacs menu for the tab under mouse EVENT.
+The tab's window is selected first, so window items such as Split
+Window act on it."
   (interactive "e")
-  (let ((buffer (mousemacs-tab-at-event event)))
+  (let ((buffer (mousemacs-tab-at-event event))
+        (window (posn-window (event-start event))))
     (when buffer
       (setq mousemacs-tab-menu-buffer buffer)
+      (when (window-live-p window)
+        (select-window window))
       (popup-menu (mousemacs-tab-menu) event))))
+
+;;; Window commands that work when the file explorer is selected
+
+;; The file explorer is a side window: Emacs won't split it or make
+;; it the only window.  These act on the last-used file window instead.
+
+(defun mousemacs-main-window ()
+  "The selected window, or the last-used other window if the selected
+one is a side window such as the file explorer."
+  (let ((window (selected-window)))
+    (if (not (window-parameter window 'window-side))
+        window
+      (or (car (sort (seq-remove (lambda (w) (window-parameter w 'window-side))
+                                 (window-list nil 'no-mini))
+                     (lambda (a b) (> (window-use-time a) (window-use-time b)))))
+          window))))
+
+(defun mousemacs-only-window ()
+  "Show only the current window (closes the file explorer too)."
+  (interactive)
+  (delete-other-windows (mousemacs-main-window)))
+
+(defun mousemacs-split-window-below ()
+  "Split the current window into top and bottom."
+  (interactive)
+  (select-window (mousemacs-main-window))
+  (split-window-below))
+
+(defun mousemacs-split-window-right ()
+  "Split the current window into left and right."
+  (interactive)
+  (select-window (mousemacs-main-window))
+  (split-window-right))
+
+;; everywhere: the menus (including Emacs's own File menu) and keys
+(global-set-key [remap delete-other-windows] #'mousemacs-only-window)
+(global-set-key [remap split-window-below] #'mousemacs-split-window-below)
+(global-set-key [remap split-window-right] #'mousemacs-split-window-right)
 
 ;;; Turn the tabs on
 
@@ -715,9 +758,9 @@ New buffers are added at the end. Used as `tab-line-tabs-function'."
 ;; Window menu
 (easy-menu-add-item nil '("edit") (list
         "Window"
-        ["Split Window Top/Bottom" split-window-below]
-        ["Split Window Left/Right" split-window-right]
-        ["View Only Current Window" delete-other-windows]
+        ["Split Window Top/Bottom" mousemacs-split-window-below]
+        ["Split Window Left/Right" mousemacs-split-window-right]
+        ["View Only Current Window" mousemacs-only-window]
         ["Close Current Window" delete-window]
         ["Close Current Window (and Buffer)" kill-buffer-and-window]))
 
