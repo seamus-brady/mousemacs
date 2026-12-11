@@ -363,6 +363,8 @@ modified, prompt before closing it."
 ;; to see what changed there.
 (use-package diff-hl
   :ensure t
+  ;; GNU ELPA's copy fails its signature check on some Emacs installs
+  :pin melpa
   :config
   (global-diff-hl-mode 1)
   ;; update as you type, not only when the file is saved
