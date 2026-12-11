@@ -375,7 +375,7 @@ size, never italic."
     (let ((mousemacs-tab-menu-buffer a))
       (let ((items (mapcar (lambda (i) (and (vectorp i) (aref i 0)))
                            (cdr (mousemacs-tab-menu)))))
-        (dolist (item '("Close Tab" "Close All Other Tabs" "Save" "Save As"
+        (dolist (item '("Close Tab" "Close All Other Tabs" "Rename Tab..." "Save" "Save As"
                         "New Empty Tab" "Open File" "Copy Full Path to Clipboard"
                         "Toggle File Explorer" "Open Buffer List"))
           (should (member item items))))
@@ -455,6 +455,25 @@ explorer (a side window) is selected."
             (should (= (length (window-list)) 1))
             (should-not (window-parameter (selected-window) 'window-side)))
         (kill-buffer " *mousemacs-test-explorer*")))))
+
+(ert-deftest mousemacs-test-tab-rename ()
+  "Tabs that aren't files can be renamed; file tabs keep the file's name."
+  (let ((buffer (generate-new-buffer "mousemacs-test-rename"))
+        (file (make-temp-file "mousemacs-test" nil ".txt")))
+    (unwind-protect
+        (let ((mousemacs-tab-menu-buffer buffer))
+          (should (mousemacs-tab-renamable-p))
+          (mousemacs-tab-rename "  My Tab ")
+          (should (equal (buffer-name buffer) "My Tab"))
+          ;; an empty name changes nothing
+          (mousemacs-tab-rename "")
+          (should (equal (buffer-name buffer) "My Tab"))
+          (let ((mousemacs-tab-menu-buffer (find-file-noselect file)))
+            (unwind-protect
+                (should-not (mousemacs-tab-renamable-p))
+              (kill-buffer mousemacs-tab-menu-buffer))))
+      (kill-buffer buffer)
+      (delete-file file))))
 
 ;;;; Byte compilation
 
