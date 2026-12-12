@@ -13,6 +13,8 @@ Mousemacs comes with the following:
 
 Underneath Mousemacs is still Emacs.
 
+Want Claude Code in it too? [Clodhopper](https://github.com/seamus-brady/clodhopper) builds on Mousemacs, with Claude Code and terminals in the dock.
+
 ## Install
 
 - Install Emacs.
@@ -72,6 +74,8 @@ Mousemacs can also be the base for your own Emacs config. Put the `mousemacs/` d
 ```
 
 Loaded this way, Mousemacs leaves your `custom-file` alone, doesn't start an Emacs server, and only adds package archives you don't already have. The settings are listed in `mousemacs/mousemacs-custom.el`, or run `M-x customize-group RET mousemacs`.
+
+For a full example, see [Clodhopper](https://github.com/seamus-brady/clodhopper), which loads Mousemacs as a git submodule and adds Claude Code on top.
 
 ## Development
 
