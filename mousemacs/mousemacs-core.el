@@ -819,12 +819,15 @@ dock's buffers, the editor everything else."
   "Return the buffers to show as tabs, keeping their tab order.
 New buffers are added at the end. Used as `tab-line-tabs-function'.
 Each area (editor, dock) has its own tabs."
+  ;; One order for every area: drawing the dock's tabs must not drop the
+  ;; editor's from it, or they come back in most-recently-used order.
   (let* ((window (selected-window))
          (buffers (seq-filter (lambda (b) (mousemacs-tab-in-area-p b window))
                               (buffer-list))))
     (setq mousemacs-tab-order
-          (append (seq-filter (lambda (b) (memq b buffers)) mousemacs-tab-order)
-                  (seq-remove (lambda (b) (memq b mousemacs-tab-order)) buffers)))))
+          (append (seq-filter #'buffer-live-p mousemacs-tab-order)
+                  (seq-remove (lambda (b) (memq b mousemacs-tab-order)) buffers)))
+    (seq-filter (lambda (b) (memq b buffers)) mousemacs-tab-order)))
 
 (defun mousemacs-tab-name (buffer &optional _buffers)
   "Tab label for BUFFER, with a \" + \" marker for unsaved files."
@@ -860,8 +863,10 @@ Each area (editor, dock) has its own tabs."
   (let ((tabs (mousemacs-tabs)))
     (when (and (memq buffer tabs) (memq target tabs)
                (not (eq buffer target)))
-      (let* ((pos (seq-position tabs target))
-             (rest (delq buffer (copy-sequence tabs))))
+      ;; moving right puts it after TARGET, moving left before it
+      (let* ((right (< (seq-position tabs buffer) (seq-position tabs target)))
+             (rest (delq buffer (copy-sequence mousemacs-tab-order)))
+             (pos (+ (seq-position rest target) (if right 1 0))))
         (setq mousemacs-tab-order
               (append (seq-take rest pos) (list buffer) (seq-drop rest pos))))
       (mousemacs-tabs-refresh))))
@@ -875,6 +880,9 @@ Each area (editor, dock) has its own tabs."
                   (when str
                     (get-text-property (or (cdr str) 0) 'tab (car str))))))
     (when (and buffer target)
+      ;; in the window whose tabs were dragged, wherever focus was
+      (let ((window (posn-window (event-start event))))
+        (when (window-live-p window) (select-window window)))
       (mousemacs-tab-move buffer target)
       (switch-to-buffer buffer))))
 
