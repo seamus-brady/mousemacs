@@ -656,6 +656,39 @@ buffers whose names start with \"mm-test\"."
      (should (eq (window-buffer file-window) log))
      (should (eq (window-buffer (mousemacs-dock-window)) notes)))))
 
+(ert-deftest mousemacs-test-tab-order-with-the-dock ()
+  "Each area keeps its tab order when the other area's tabs are drawn:
+a clicked tab stays put, and a dragged one stays where it was dropped."
+  (mousemacs-test-with-areas
+   (let* ((file-window (selected-window))
+          (a (get-buffer-create "mm-test-a"))
+          (b (get-buffer-create "mm-test-b"))
+          (c (get-buffer-create "mm-test-c"))
+          (log (mousemacs-test-output "mm-test-log"))
+          (editor-tabs (lambda ()
+                         (with-selected-window file-window
+                           (seq-filter (lambda (x) (memq x (list a b c)))
+                                       (mousemacs-tabs)))))
+          (draw-dock (lambda ()
+                       (with-selected-window (mousemacs-dock-window)
+                         (mousemacs-tabs)))))
+     ;; opened in turn, with the tabs drawn after each, as Emacs does
+     (dolist (x (list a b c)) (switch-to-buffer x) (funcall editor-tabs))
+     (display-buffer log)
+     (should (equal (funcall editor-tabs) (list a b c)))
+     (funcall draw-dock)
+     ;; clicking a tab selects its buffer: it doesn't move to the front
+     (switch-to-buffer b)
+     (should (equal (funcall editor-tabs) (list a b c)))
+     (funcall draw-dock)
+     (should (equal (funcall editor-tabs) (list a b c)))
+     ;; dragging c onto a moves it, and the move survives a dock redraw
+     (mousemacs-tab-drag (list 'drag-mouse-1
+                               (mousemacs-test-tab-posn c file-window)
+                               (mousemacs-test-tab-posn a file-window)))
+     (funcall draw-dock)
+     (should (equal (funcall editor-tabs) (list c a b))))))
+
 (ert-deftest mousemacs-test-only-window-means-only ()
   "View Only Current Window shows just that window, from the editor or
 the dock; the dock comes back with its tabs."
