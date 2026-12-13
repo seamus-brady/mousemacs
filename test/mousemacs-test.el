@@ -796,3 +796,40 @@ items change and reset the buffer's text size."
     (should (= text-scale-mode-amount 1))
     (mousemacs-text-normal)
     (should (= text-scale-mode-amount 0))))
+
+(ert-deftest mousemacs-test-reveal ()
+  "Reveal in Finder (or its namesake elsewhere) is on a tab's right-click
+menu and the File menu, for files and folders on disk, and asks the
+system's file manager to show them."
+  (should (lookup-key menu-bar-file-menu [mousemacs-reveal]))
+  (let* ((dir (file-name-as-directory (make-temp-file "mousemacs-reveal" t)))
+         (file (expand-file-name "a.txt" dir))
+         calls)
+    (write-region "x" nil file)
+    (let ((buffer (find-file-noselect file)))
+      (unwind-protect
+          (cl-letf (((symbol-function 'call-process)
+                     (lambda (program &rest args) (push (cons program args) calls) 0))
+                    ((symbol-function 'executable-find) #'identity))
+            (let ((mousemacs-tab-menu-buffer buffer))
+              (should (seq-find (lambda (item)
+                                  (and (vectorp item)
+                                       (equal (aref item 0) mousemacs-reveal-label)))
+                                (mousemacs-tab-menu)))
+              (mousemacs-tab-reveal))
+            (let ((call (car calls)))
+              (pcase system-type
+                ('darwin (should (equal call (list "open" nil 0 nil "-R" file))))
+                ('windows-nt (should (equal (car call) "explorer")))
+                (_ (should (equal call (list "xdg-open" nil 0 nil dir))))))
+            ;; a folder tab reveals the folder
+            (let ((folder (dired-noselect dir)))
+              (unwind-protect
+                  (should (equal (mousemacs--reveal-target folder) dir))
+                (kill-buffer folder)))
+            ;; an unsaved buffer has nothing to reveal
+            (with-temp-buffer
+              (should-not (mousemacs--reveal-target (current-buffer)))
+              (should-error (mousemacs-reveal-this-file) :type 'user-error)))
+        (kill-buffer buffer)
+        (delete-directory dir t)))))
