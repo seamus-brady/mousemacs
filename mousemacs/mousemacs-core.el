@@ -935,6 +935,61 @@ Each area (editor, dock) has its own tabs."
   (interactive)
   (kill-new (file-name-nondirectory (mousemacs-tab-menu-file))))
 
+;; Reveal in Finder, or the nearest thing on other systems
+(defconst mousemacs-reveal-label
+  (pcase system-type
+    ('darwin "Reveal in Finder")
+    ('windows-nt "Show in Explorer")
+    (_ "Open Containing Folder"))
+  "The name of the menu item that shows a file in the system's file manager.")
+
+(defun mousemacs--reveal-target (buffer)
+  "The file or folder BUFFER shows, if it is on disk: a file's tab gives
+the file, a folder's tab (dired) the folder."
+  (when (buffer-live-p buffer)
+    (with-current-buffer buffer
+      (let ((target (if (derived-mode-p 'dired-mode)
+                        (expand-file-name default-directory)
+                      buffer-file-name)))
+        (and target (file-exists-p target) target)))))
+
+(defun mousemacs-reveal (target)
+  "Show TARGET, a file or folder, in the system's file manager.
+On a Mac it is selected in Finder, on Windows in Explorer; elsewhere
+the folder it is in opens."
+  (let ((target (directory-file-name (expand-file-name target))))
+    (pcase system-type
+      ('darwin (call-process "open" nil 0 nil "-R" target))
+      ('windows-nt
+       (call-process "explorer" nil 0 nil
+                     (concat "/select," (subst-char-in-string ?/ ?\\ target))))
+      (_
+       (unless (executable-find "xdg-open")
+         (user-error "Can't open a file manager: xdg-open isn't installed"))
+       (call-process "xdg-open" nil 0 nil
+                     (if (file-directory-p target)
+                         target
+                       (file-name-directory target)))))))
+
+(defun mousemacs-tab-reveal ()
+  "Show the right-clicked tab's file in the system's file manager."
+  (interactive)
+  (mousemacs-reveal (or (mousemacs--reveal-target mousemacs-tab-menu-buffer)
+                        (user-error "This tab isn't saved to disk"))))
+
+(defun mousemacs-reveal-this-file ()
+  "Show this buffer's file in the system's file manager."
+  (interactive)
+  (mousemacs-reveal (or (mousemacs--reveal-target (current-buffer))
+                        (user-error "This isn't saved to disk"))))
+
+;; File > Reveal in Finder (Show in Explorer, Open Containing Folder)
+(define-key-after menu-bar-file-menu [mousemacs-reveal]
+  `(menu-item ,(concat mousemacs-reveal-label) mousemacs-reveal-this-file
+              :enable (mousemacs--reveal-target (current-buffer))
+              :help "Show this file in the system's file manager")
+  'revert-buffer)
+
 (defun mousemacs-tab-renamable-p ()
   "Non-nil if the right-clicked tab can be renamed: not a file's tab,
 whose name is the file's."
@@ -974,6 +1029,8 @@ whose name is the file's."
      :active (mousemacs-tab-menu-file)]
     ["Copy File Name" mousemacs-tab-copy-file-name
      :active (mousemacs-tab-menu-file)]
+    [,mousemacs-reveal-label mousemacs-tab-reveal
+     :active (mousemacs--reveal-target mousemacs-tab-menu-buffer)]
     "--"
     ["Split Window Top/Bottom" mousemacs-split-window-below]
     ["Split Window Left/Right" mousemacs-split-window-right]
