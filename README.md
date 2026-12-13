@@ -44,6 +44,12 @@ The files open when Emacs closes are opened again at the next start, in the same
 
 Right-click a name in code for **Go to Definition**, **Find References** (in a project) and **Go Back**. A language server (eglot) or a mode that knows its language is used when there is one; otherwise [dumb-jump](https://github.com/jacktasia/dumb-jump) searches the project's text, with nothing to set up.
 
+## Spelling
+
+Misspelt words are underlined as you type: in text, and in code's comments and strings. Right-click one and choose **Fix Spelling...** for suggestions, or to add the word to your dictionary. **Edit > Check Spelling** turns it on or off.
+
+It needs a spelling program, which Mousemacs finds on its own: aspell, hunspell or enchant. On a Mac: `brew install aspell`. On Debian or Ubuntu: `sudo apt install aspell aspell-en`.
+
 ## Key Bindings
 
 - Standard key bindings for cut/copy/paste work.

@@ -22,6 +22,7 @@
 (require 'mousemacs-etc)
 (require 'mousemacs-reopen)
 (require 'mousemacs-code)
+(require 'mousemacs-spelling)
 
 (provide 'mousemacs)
 
