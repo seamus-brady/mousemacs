@@ -783,3 +783,16 @@ from the file itself."
         (should (byte-compile-file file))))))
 
 ;;; mousemacs-test.el ends here
+
+(ert-deftest mousemacs-test-text-size-menu ()
+  "Text Size is a submenu of the Edit (right-click) menu, and its
+items change and reset the buffer's text size."
+  (should (lookup-key global-map [menu-bar edit Text\ Size Bigger\ Text]))
+  (with-temp-buffer
+    (mousemacs-text-bigger)
+    (mousemacs-text-bigger)
+    (should (= text-scale-mode-amount 2))
+    (mousemacs-text-smaller)
+    (should (= text-scale-mode-amount 1))
+    (mousemacs-text-normal)
+    (should (= text-scale-mode-amount 0))))
