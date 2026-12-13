@@ -23,6 +23,7 @@
 (require 'mousemacs-reopen)
 (require 'mousemacs-code)
 (require 'mousemacs-spelling)
+(require 'mousemacs-welcome)
 
 (provide 'mousemacs)
 
