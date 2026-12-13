@@ -40,6 +40,10 @@ Each area has its own tabs. Drag the dock's edge to resize it; it keeps that siz
 
 The files open when Emacs closes are opened again at the next start, in the same tab order, with the same one on screen, and each opens where you left off. Files that have gone, remote files and very large files are skipped. **File > Reopen Files at Start-up** turns this off.
 
+## Going to definitions
+
+Right-click a name in code for **Go to Definition**, **Find References** (in a project) and **Go Back**. A language server (eglot) or a mode that knows its language is used when there is one; otherwise [dumb-jump](https://github.com/jacktasia/dumb-jump) searches the project's text, with nothing to set up.
+
 ## Key Bindings
 
 - Standard key bindings for cut/copy/paste work.
