@@ -1132,6 +1132,31 @@ too; Show/Hide Dock brings the dock back, with its tabs)."
         ["Toggle Show Whitespace Chars" whitespace-mode ]))
 
 
+;; Text Size: menu items, not a scroll or key binding, so nothing
+;; fights the system's own screen zoom or a keyboard remapper
+(defun mousemacs-text-bigger ()
+  "Make the text in this buffer bigger."
+  (interactive)
+  (text-scale-increase 1))
+
+(defun mousemacs-text-smaller ()
+  "Make the text in this buffer smaller."
+  (interactive)
+  (text-scale-decrease 1))
+
+(defun mousemacs-text-normal ()
+  "Put the text in this buffer back to its normal size."
+  (interactive)
+  (text-scale-set 0))
+
+(easy-menu-add-item nil '("edit") (list
+        "Text Size"
+        ["Bigger Text" mousemacs-text-bigger]
+        ["Smaller Text" mousemacs-text-smaller]
+        ["Normal Size" mousemacs-text-normal
+         :active (and (boundp 'text-scale-mode-amount)
+                      (/= text-scale-mode-amount 0))]))
+
 ;; Emacs Tools menu
 (easy-menu-add-item nil '("edit") (list
         "Emacs Tools"
