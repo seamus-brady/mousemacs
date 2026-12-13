@@ -851,6 +851,88 @@ reopened with the same one on screen; gone and large files are skipped."
   (should (memq #'mousemacs--reopen-at-startup emacs-startup-hook))
   (should (memq #'mousemacs-save-open-files kill-emacs-hook)))
 
+;;;; Go to Definition
+
+(ert-deftest mousemacs-test-go-to-definition-menu ()
+  "Right-click has Go to Definition, Find References and Go Back first,
+in code only."
+  (let ((items (seq-filter #'symbolp (mapcar #'car-safe (cdr menu-bar-edit-menu)))))
+    (should (equal (seq-take items 4)
+                   '(mousemacs-go-to-definition mousemacs-find-references
+                     mousemacs-go-back mousemacs-code-separator))))
+  (with-temp-buffer
+    (emacs-lisp-mode)
+    (should (mousemacs--code-buffer-p)))
+  (with-temp-buffer
+    (text-mode)
+    (should-not (mousemacs--code-buffer-p))))
+
+(ert-deftest mousemacs-test-go-to-definition-at-click ()
+  "Go to Definition goes to the definition of the name clicked, and
+Go Back comes back."
+  (let* ((dir (make-temp-file "mm-def" t))
+         (file (expand-file-name "defs.el" dir)))
+    (unwind-protect
+        (save-window-excursion
+          (with-temp-file file
+            (insert "(defun mm-test-target () 1)\n\n(mm-test-target)\n"))
+          (switch-to-buffer (find-file-noselect file))
+          (eval-buffer)
+          (goto-char (point-min))
+          (let* ((use (save-excursion (goto-char (point-max))
+                                      (search-backward "mm-test-target") (1+ (point))))
+                 ;; a right-click on the use, at the end of the file
+                 (last-nonmenu-event
+                  (list 'mouse-3 (list (selected-window) use '(0 . 0) 0))))
+            (cl-letf (((symbol-function 'posn-area) #'ignore))
+              (mousemacs-go-to-definition))
+            (should (looking-at "(defun mm-test-target\\|mm-test-target ()"))
+            (mousemacs-go-back)
+            (should (= (point) use))))
+      (when (get-file-buffer file) (kill-buffer (get-file-buffer file)))
+      (fmakunbound 'mm-test-target)
+      (delete-directory dir t))))
+
+(ert-deftest mousemacs-test-dumb-jump-fallback ()
+  "Languages with no backend of their own use dumb-jump, which
+searches the file's folder outside a project, never the home folder."
+  (should (memq #'dumb-jump-xref-activate (default-value 'xref-backend-functions)))
+  (should (equal dumb-jump-default-project "."))
+  (let* ((dir (make-temp-file "mm-dj" t))
+         (default-directory (file-name-as-directory dir)))
+    (unwind-protect
+        (with-temp-buffer
+          (python-mode)
+          (should (eq (xref-find-backend) 'dumb-jump)))
+      (delete-directory dir t))))
+
+(ert-deftest mousemacs-test-find-references-in-project ()
+  "Find References with dumb-jump lists every use in the project, not
+only those in the file."
+  (let* ((dir (file-name-as-directory (make-temp-file "mm-refs" t)))
+         (default-directory dir)
+         shown)
+    (unwind-protect
+        (progn
+          (call-process "git" nil nil nil "init" "-q")
+          (with-temp-file "util.py" (insert "def total(items):\n    return sum(items)\n"))
+          (with-temp-file "main.py" (insert "from util import total\nprint(total([1]))\n"))
+          (with-current-buffer (find-file-noselect (expand-file-name "main.py" dir))
+            (goto-char (point-max)) (search-backward "total(")
+            (cl-letf (((symbol-function 'xref-show-xrefs)
+                       (lambda (fetcher _display) (setq shown (funcall fetcher)))))
+              (let ((last-nonmenu-event nil))
+                (mousemacs-find-references)))
+            (kill-buffer))
+          (should (equal (sort (mapcar (lambda (x)
+                                         (format "%s:%d"
+                                                 (file-name-nondirectory (xref-location-group (xref-item-location x)))
+                                                 (xref-location-line (xref-item-location x))))
+                                       shown)
+                               #'string<)
+                         '("main.py:1" "main.py:2" "util.py:1"))))
+      (delete-directory dir t))))
+
 ;;; mousemacs-test.el ends here
 
 (ert-deftest mousemacs-test-text-size-menu ()
