@@ -782,6 +782,75 @@ from the file itself."
       (ert-info ((format "compiling %s" (file-relative-name file mousemacs-path)))
         (should (byte-compile-file file))))))
 
+;;;; Reopening files at start-up
+
+(ert-deftest mousemacs-test-reopen-files ()
+  "The files open in the editor are remembered in tab order, and
+reopened with the same one on screen; gone and large files are skipped."
+  (let* ((dir (make-temp-file "mm-reopen" t))
+         (mousemacs-open-files-file (expand-file-name "open.eld" dir))
+         (mousemacs-reopen-files t)
+         (a (expand-file-name "a.txt" dir))
+         (b (expand-file-name "b.txt" dir))
+         (big (expand-file-name "big.txt" dir))
+         (gone (expand-file-name "gone.txt" dir)))
+    (unwind-protect
+        (save-window-excursion
+          (dolist (f (list a b big)) (with-temp-file f (insert "x\n")))
+          (let ((ba (find-file-noselect a)) (bb (find-file-noselect b)))
+            (switch-to-buffer bb)
+            (mousemacs-save-open-files)
+            (let ((saved (mousemacs--saved-open-files)))
+              (should (equal (seq-filter (lambda (f) (member f (list a b))) (plist-get saved :files))
+                             (seq-filter (lambda (f) (member f (list a b))) (mousemacs--open-files))))
+              (should (equal (plist-get saved :current) b)))
+            (kill-buffer ba) (kill-buffer bb))
+          ;; Emacs restarts
+          (with-temp-file mousemacs-open-files-file
+            (prin1 (list :files (list a gone big b) :current b) (current-buffer)))
+          (switch-to-buffer (get-buffer-create "*mm-start*"))
+          (let ((large-file-warning-threshold 5))
+            (with-temp-file big (insert "more than one byte\n"))
+            (with-temp-file a (insert "x"))
+            (with-temp-file b (insert "y"))
+            (mousemacs-reopen-files))
+          (should (get-file-buffer a))
+          (should (get-file-buffer b))
+          (should-not (get-file-buffer big))
+          (should-not (get-file-buffer gone))
+          (should (eq (window-buffer) (get-file-buffer b))))
+      (dolist (f (list a b big))
+        (when (get-file-buffer f) (kill-buffer (get-file-buffer f))))
+      (when (get-buffer "*mm-start*") (kill-buffer "*mm-start*"))
+      (delete-directory dir t))))
+
+(ert-deftest mousemacs-test-reopen-keeps-command-line-file ()
+  "A file opened from the command line stays on screen."
+  (let* ((dir (make-temp-file "mm-reopen" t))
+         (mousemacs-open-files-file (expand-file-name "open.eld" dir))
+         (a (expand-file-name "a.txt" dir))
+         (cli (expand-file-name "cli.txt" dir)))
+    (unwind-protect
+        (save-window-excursion
+          (dolist (f (list a cli)) (with-temp-file f (insert "x")))
+          (with-temp-file mousemacs-open-files-file
+            (prin1 (list :files (list a) :current a) (current-buffer)))
+          (switch-to-buffer (find-file-noselect cli))
+          (mousemacs-reopen-files)
+          (should (get-file-buffer a))
+          (should (eq (window-buffer) (get-file-buffer cli))))
+      (dolist (f (list a cli))
+        (when (get-file-buffer f) (kill-buffer (get-file-buffer f))))
+      (delete-directory dir t))))
+
+(ert-deftest mousemacs-test-reopen-menu ()
+  "File > Reopen Files at Start-up is a toggle, and the hooks are set."
+  (should (eq (lookup-key menu-bar-file-menu [mousemacs-reopen-files])
+              'mousemacs-toggle-reopen-files))
+  (should save-place-mode)
+  (should (memq #'mousemacs--reopen-at-startup emacs-startup-hook))
+  (should (memq #'mousemacs-save-open-files kill-emacs-hook)))
+
 ;;; mousemacs-test.el ends here
 
 (ert-deftest mousemacs-test-text-size-menu ()
