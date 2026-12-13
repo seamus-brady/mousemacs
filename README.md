@@ -36,6 +36,10 @@ Every buffer has a home, so nothing pops up in a random window:
 
 Each area has its own tabs. Drag the dock's edge to resize it; it keeps that size. Right-click a tab to **Move to Dock** or **Move to Editor**, or to **Show/Hide Dock**. The right-click menu's **Window** submenu can put the dock on the right instead (`mousemacs-dock-side`).
 
+## The welcome page
+
+When Emacs starts with no file to open, a **Welcome** tab shows buttons to start (New File, Open File..., Open Folder...), the files you opened recently, and a few tips. **Help > Welcome** shows it again; untick **Show this at start-up** on it to start with an empty Untitled tab instead. A config built on Mousemacs can add its own sections (`mousemacs-welcome-sections`).
+
 ## Reopening files
 
 The files open when Emacs closes are opened again at the next start, in the same tab order, with the same one on screen, and each opens where you left off. Files that have gone, remote files and very large files are skipped. **File > Reopen Files at Start-up** turns this off.

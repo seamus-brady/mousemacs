@@ -304,11 +304,15 @@ modified, prompt before closing it."
       (interactive)
       (mapc 'kill-buffer (delq (current-buffer) (buffer-list))))
 
+(defvar mousemacs-start-page-function #'new-untitled-buffer
+  "What to show at start-up when no file is open: a function.
+The welcome page (mousemacs-welcome.el) sets it.")
+
 ;; close the scratch buffer on startup
 (defun daisymacs-close-scratch ()
   (kill-buffer "*scratch*")
   (if (not (delq nil (mapcar 'buffer-file-name (buffer-list))))
-      (new-untitled-buffer)))
+      (funcall mousemacs-start-page-function)))
 
 (defun daisymacs-emacs-startup-hook ()
   (daisymacs-close-scratch))

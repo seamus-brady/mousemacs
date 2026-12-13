@@ -989,6 +989,65 @@ Fix Spelling... offers suggestions for the word clicked."
       (should flyspell-mode)
       (should (eq flyspell-generic-check-word-predicate #'flyspell-generic-progmode-verify)))))
 
+;;;; The welcome page
+
+(ert-deftest mousemacs-test-welcome-page ()
+  "The welcome page has the start buttons, recent files, sections added
+by other configs, tips and the start-up box; Help > Welcome shows it."
+  (let* ((dir (make-temp-file "mm-welcome" t))
+         (file (expand-file-name "notes.txt" dir))
+         (recentf-list (list file (expand-file-name "gone.txt" dir)))
+         (mousemacs-welcome t)
+         (mousemacs-welcome-title "Testmacs")
+         (mousemacs-welcome-sections
+          (list (lambda ()
+                  (mousemacs-welcome-heading "Extra")
+                  (insert "  ")
+                  (mousemacs-welcome-button "Do It" #'ignore)
+                  (insert "\n"))
+                (lambda () (error "Broken section")))))
+    (unwind-protect
+        (save-window-excursion
+          (with-temp-file file (insert "x"))
+          (mousemacs-welcome)
+          (should (eq major-mode 'mousemacs-welcome-mode))
+          (should (eq (mousemacs-buffer-area (current-buffer)) 'editor))
+          (let ((text (buffer-string)))
+            (should (string-match-p "Testmacs" text))
+            (dolist (label '("New File" "Open File..." "Open Folder..." "notes.txt"
+                             "Extra" "Do It" "Tips" "[x] Show this at start-up"))
+              (should (string-match-p (regexp-quote label) text)))
+            ;; files that have gone aren't listed; a broken section doesn't stop the page
+            (should-not (string-match-p "gone.txt" text))
+            (should (string-match-p "Broken section" text)))
+          ;; a recent file opens with a click
+          (goto-char (point-min)) (search-forward "notes.txt")
+          (push-button (1- (point)))
+          (should (equal (buffer-file-name) file)))
+      (when (get-file-buffer file) (kill-buffer (get-file-buffer file)))
+      (when (get-buffer "Welcome") (kill-buffer "Welcome"))
+      (delete-directory dir t)))
+  (should (eq (lookup-key menu-bar-help-menu [mousemacs-welcome]) 'mousemacs-welcome)))
+
+(ert-deftest mousemacs-test-welcome-at-start-up ()
+  "With no file open at start-up, the welcome page shows, or an Untitled
+tab if it is turned off; its box turns it off."
+  (should (eq mousemacs-start-page-function #'mousemacs--start-page))
+  (save-window-excursion
+    (let ((mousemacs-welcome t))
+      (mousemacs--start-page)
+      (should (equal (buffer-name) "Welcome"))
+      (cl-letf (((symbol-function 'customize-save-variable)
+                 (lambda (var value) (set var value))))
+        (mousemacs-welcome-toggle))
+      (should-not mousemacs-welcome)
+      (should (string-match-p (regexp-quote "[ ] Show this at start-up")
+                              (with-current-buffer "Welcome" (buffer-string))))
+      (kill-buffer "Welcome")
+      (mousemacs--start-page)
+      (should (string-prefix-p "Untitled" (buffer-name)))
+      (let ((kill-buffer-query-functions nil)) (kill-buffer)))))
+
 ;;; mousemacs-test.el ends here
 
 (ert-deftest mousemacs-test-text-size-menu ()
