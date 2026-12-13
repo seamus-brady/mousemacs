@@ -857,9 +857,12 @@ reopened with the same one on screen; gone and large files are skipped."
   "Right-click has Go to Definition, Find References and Go Back first,
 in code only."
   (let ((items (seq-filter #'symbolp (mapcar #'car-safe (cdr menu-bar-edit-menu)))))
-    (should (equal (seq-take items 4)
+    ;; in this order, before Emacs's own first item
+    (should (equal (seq-filter (lambda (k) (memq k '(mousemacs-go-to-definition mousemacs-find-references
+                                                     mousemacs-go-back mousemacs-code-separator undo)))
+                               items)
                    '(mousemacs-go-to-definition mousemacs-find-references
-                     mousemacs-go-back mousemacs-code-separator))))
+                     mousemacs-go-back mousemacs-code-separator undo))))
   (with-temp-buffer
     (emacs-lisp-mode)
     (should (mousemacs--code-buffer-p)))
@@ -932,6 +935,59 @@ only those in the file."
                                #'string<)
                          '("main.py:1" "main.py:2" "util.py:1"))))
       (delete-directory dir t))))
+
+;;;; Spelling
+
+(ert-deftest mousemacs-test-spelling-menu ()
+  "Fix Spelling... is on the right-click menu, and Check Spelling is a
+toggle in the Edit menu."
+  (should (eq (lookup-key menu-bar-edit-menu [mousemacs-fix-spelling]) 'mousemacs-fix-spelling))
+  (should (eq (lookup-key menu-bar-edit-menu [mousemacs-toggle-spelling]) 'mousemacs-toggle-spelling))
+  (should (memq #'mousemacs--spelling-hook text-mode-hook))
+  (should (memq #'mousemacs--spelling-hook prog-mode-hook)))
+
+(ert-deftest mousemacs-test-spelling-needs-a-program ()
+  "With no spelling program, nothing is checked, and turning spelling
+on says how to get one."
+  (let ((mousemacs-spelling-programs '("no-such-speller"))
+        (mousemacs-spelling nil)
+        said)
+    (with-temp-buffer
+      (text-mode)
+      (should-not (bound-and-true-p flyspell-mode)))
+    (cl-letf (((symbol-function 'message) (lambda (fmt &rest args) (setq said (apply #'format fmt args))))
+              ((symbol-function 'customize-save-variable) (lambda (&rest _) (error "Not saved"))))
+      (mousemacs-toggle-spelling))
+    (should (string-match-p "needs a spelling program" said))
+    (should-not mousemacs-spelling)))
+
+(ert-deftest mousemacs-test-spelling-underlines-and-fixes ()
+  "Misspelt words are underlined in text, and in code only in comments;
+Fix Spelling... offers suggestions for the word clicked."
+  (skip-unless (executable-find "aspell"))
+  (let ((mousemacs-spelling t)
+        (mousemacs-spelling-programs '("aspell")))
+    (with-temp-buffer
+      (text-mode)
+      (should flyspell-mode)
+      (insert "I recieve mail")
+      (flyspell-buffer)
+      (goto-char (point-min)) (search-forward "recieve")
+      (let ((pos (- (point) 3)))
+        (should (mousemacs--misspelt-at pos))
+        (should-not (mousemacs--misspelt-at (point-min)))
+        (let ((last-nonmenu-event (list 'mouse-3 (list (selected-window) pos '(0 . 0) 0)))
+              offered)
+          (set-window-buffer (selected-window) (current-buffer))
+          (cl-letf (((symbol-function 'flyspell-emacs-popup)
+                     (lambda (_event poss _word) (setq offered (nth 2 poss)) nil)))
+            (should (mousemacs--misspelt-at-click-p))
+            (mousemacs-fix-spelling))
+          (should (member "receive" offered)))))
+    (with-temp-buffer
+      (emacs-lisp-mode)
+      (should flyspell-mode)
+      (should (eq flyspell-generic-check-word-predicate #'flyspell-generic-progmode-verify)))))
 
 ;;; mousemacs-test.el ends here
 

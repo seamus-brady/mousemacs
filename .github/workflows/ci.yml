@@ -40,5 +40,9 @@ jobs:
             elpa-${{ matrix.emacs }}-${{ hashFiles('init.el', 'mousemacs/**/*.el') }}-
             elpa-${{ matrix.emacs }}-
 
+      # for the spelling tests
+      - name: Install aspell
+        run: sudo apt-get install -y aspell aspell-en
+
       - name: Run tests
         run: make test
