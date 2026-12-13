@@ -20,6 +20,7 @@
 (when mousemacs-keybindings
   (require 'mousemacs-keybinding))
 (require 'mousemacs-etc)
+(require 'mousemacs-reopen)
 
 (provide 'mousemacs)
 
